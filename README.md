@@ -1,21 +1,21 @@
 # Science Olympiad Electric Vehicle Control System
-## Tektite Standard Kit - Advanced Path Planning
+## Tektite Standard Kit - Precision Straight-Line Control
 
 ---
 
 ## Overview
 
-This is a comprehensive control system for Science Olympiad Electric Vehicle competition using the Tektite Standard Kit. The system supports both straight-line runs and bonus curve navigation with precision distance and time control.
+This is a precision control system for Science Olympiad Electric Vehicle competition using the Tektite Standard Kit. The system supports straight-line runs with optional lateral offset targeting for the bonus challenge.
 
 ### Key Features
 
 ✅ **Precision Distance Control** - 7.00 to 10.00 meters in 0.01m increments  
 ✅ **Accurate Timing** - 10.0 to 20.0 seconds in 0.5s increments  
-✅ **Bonus Curve Navigation** - Automated waypoint-based path following  
-✅ **Adaptive Path Planning** - Adjustable curve tightness based on can gap  
+✅ **Bonus Mode** - Target specific lateral offset to pass between cans  
 ✅ **Multi-Sensor Fusion** - Encoders + IMU + odometry for maximum accuracy  
 ✅ **Smooth Motion Profile** - 7th-order polynomial acceleration/deceleration  
 ✅ **Real-time Corrections** - PID control, encoder balancing, lateral tracking  
+✅ **Easy Configuration** - Simple parameters for distance, time, and lateral offset  
 
 ---
 
@@ -48,6 +48,33 @@ This is a comprehensive control system for Science Olympiad Electric Vehicle com
 
 ---
 
+## Understanding the Track Layout
+
+```
+                    Bonus Line (at halfway point)
+                         │
+    Supervisor's Can ────●──── 1.0m apart
+                         │
+                         │
+    Your Can ────────────●
+                         │
+                         │
+Start ═══════════════════╪═══════════════════ Target
+Point                    │                    Point
+(0,0)              Halfway Point      (7-10m, centered)
+                         │
+                  Imaginary Center Line
+```
+
+**Key Points:**
+- Drive straight from Start to Target (7-10 meters)
+- At the halfway point, there's a vertical "Bonus Line"
+- Two cans are placed on this line, 1.0m apart
+- **Bonus Challenge:** Pass between the cans at the halfway point
+- Narrower gap = more bonus points
+
+---
+
 ## Quick Start
 
 ### 1. Install Arduino IDE and Library
@@ -60,15 +87,20 @@ This is a comprehensive control system for Science Olympiad Electric Vehicle com
 
 ### 2. Configure Your Run
 
-Open `rotev/rotev.ino` and set these parameters:
+Open `rotev.ino` and set these parameters:
 
 ```cpp
-// Set your target
-const float TARGET_DISTANCE_M = 8.00f;  // 7.00 to 10.00
-const float TARGET_TIME_S = 15.0f;      // 10.0 to 20.0
+// Set your target distance and time
+const float TARGET_DISTANCE_MM = 8000.0f;  // 7000 to 10000 mm
+const uint32_t TARGET_TIME_MS = 15000;     // 10000 to 20000 ms
 
-// Choose mode
-const bool BONUS_CURVE_MODE = false;    // false = straight, true = curve
+// For straight run (centered):
+const bool BONUS_MODE = false;
+const float TARGET_LATERAL_OFFSET_MM = 0.0f;
+
+// For bonus run (pass between cans):
+const bool BONUS_MODE = true;
+const float TARGET_LATERAL_OFFSET_MM = -200.0f;  // Adjust based on can positions
 ```
 
 ### 3. Upload and Run

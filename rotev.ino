@@ -1,50 +1,73 @@
 /*
-* Scioly EV — Straight only. Encoder-based correction for straight line.
-* Two parameters: target distance, target time.
+* Science Olympiad Electric Vehicle - Tektite Standard Kit
+* 
+* TRACK LAYOUT:
+* - Straight run from Start Point to Target Point (7.0 to 10.0 meters)
+* - Bonus Line at halfway point (perpendicular to track)
+* - Two cans on Bonus Line, 1.0m apart vertically
+* - Vehicle must pass between cans for bonus points
+* 
+* FEATURES:
+* - Precision distance control (0.01m increments)
+* - Precision timing (0.5s increments)
+* - Straight-line mode: Drive centered
+* - Bonus mode: Drive with lateral offset to pass between cans
 */
 
 #include <TektiteRotEv.h>
 
 RotEv rotev;
 
-// ---------- Only parameters you set ----------
-const float TARGET_DISTANCE_MM = 7000.0f;   // mm (7 m)
-const uint32_t TARGET_TIME_MS  = 20000;     // ms (20 s)
+// ========== MAIN CONFIGURATION ==========
 
-// Encoder-based correction
-const float CORRECTION_GAIN = 0.035f;  // Increased for stronger correction
+// TARGET PARAMETERS (Science Olympiad requirements)
+const float TARGET_DISTANCE_MM = 8000.0f;   // 7000 to 10000 mm (7.0 to 10.0 m)
+const uint32_t TARGET_TIME_MS  = 15000;     // 10000 to 20000 ms (10.0 to 20.0 s)
 
-// Trim/Bias: Adjust if vehicle curves left or right
-// Positive = corrects left curve (adds power to left motor)
-// Negative = corrects right curve (adds power to right motor)
-const float TRIM_BIAS = 0.03f;  // Start at 0.03, adjust in steps of ±0.01
+// BONUS MODE CONFIGURATION
+const bool BONUS_MODE = false;              // true = aim for lateral offset, false = centered
+const float TARGET_LATERAL_OFFSET_MM = 0.0f; // Lateral offset to aim for (+ = right, - = left)
+                                             // Set this to pass between the bonus cans
+                                             // Example: If cans are at +500mm and -500mm, set to 0
+                                             // Example: If cans are at +300mm and -700mm, set to -200mm
 
-// PID gains for gyro heading control (straight line)
-const float PID_KP = 0.020f;   // Proportional - main correction
-const float PID_KI = 0.0002f;  // Very low integral to prevent windup
-const float PID_KD = 0.015f;   // Higher derivative to dampen oscillation
-const float PID_MAX_CORRECTION = 0.25f;  // Higher max correction
+// VEHICLE CALIBRATION
+const float TRIM_BIAS = 0.03f;              // Adjust if vehicle drifts (+ = left bias, - = right bias)
+const float WHEEL_DIAMETER_MM = 53.0f;      // Measure your wheel diameter
+const float WHEELBASE_MM = 120.0f;          // Distance between left and right wheels
 
-// Trapezoidal profile parameters (adaptive based on target time)
-float ACCEL_DISTANCE_MM = 1500.0f;         // Will be adjusted based on speed
-float DECEL_DISTANCE_MM = 2000.0f;         // Will be adjusted based on speed
-const float MIN_SPEED = 0.10f;             // Starting/ending speed (extremely low for imperceptible start)
-const float MAX_SPEED = 0.75f;             // Cruise speed (will be calculated or capped)
+// CONTROL TUNING
+const float CORRECTION_GAIN = 0.035f;       // Encoder-based correction strength
+const float PID_KP = 0.020f;                // Proportional gain
+const float PID_KI = 0.0002f;               // Integral gain (anti-windup)
+const float PID_KD = 0.015f;                // Derivative gain (damping)
+const float PID_MAX_CORRECTION = 0.25f;     // Maximum PID correction
 
-// Overshoot compensation (mm) - dynamically calculated based on cruise speed
+// LATERAL TRACKING (for bonus mode)
+const float LATERAL_CORRECTION_GAIN = 0.020f;  // How aggressively to reach target offset
+const float MAX_LATERAL_CORRECTION = 0.20f;    // Maximum lateral correction
+
+// SPEED PROFILE
+const float MIN_SPEED = 0.10f;              // Starting/ending speed
+const float MAX_SPEED = 0.75f;              // Maximum cruise speed
+const float SPEED_CALIBRATION = 2.0f;       // Speed multiplier for time accuracy
+
+// Adaptive parameters (calculated in setup)
+float ACCEL_DISTANCE_MM = 1500.0f;
+float DECEL_DISTANCE_MM = 2000.0f;
 float overshootCompensation = 35.0f;
 
-// ---------- Fixed ----------
-const float WHEEL_DIAMETER_MM = 53.0f;
-const float MM_PER_DEG        = (3.14159265f * WHEEL_DIAMETER_MM) / 360.0f;
-const float SPEED_CALIBRATION = 2.0f;
+// ========== INTERNAL CONSTANTS ==========
+const float MM_PER_DEG = (3.14159265f * WHEEL_DIAMETER_MM) / 360.0f;
 float baseSpeed;
 
+// ========== STATE VARIABLES ==========
 bool going = false;
 bool goPressed = false;
 
+// Encoder state
 float enc1Prev = 0, enc2Prev = 0;
-float enc1Total = 0, enc2Total = 0;  // cumulative degrees per wheel
+float enc1Total = 0, enc2Total = 0;
 float distanceMM = 0;
 uint32_t runStartMs = 0;
 
@@ -52,10 +75,6 @@ uint32_t runStartMs = 0;
 float posX_mm = 0;        // Forward distance along track
 float posY_mm = 0;        // Lateral position (0 = center, + = right, - = left)
 float heading_deg = 0;    // Current heading angle (0 = straight forward)
-
-// Lateral correction parameters
-const float LATERAL_CORRECTION_GAIN = 0.015f;  // How aggressively to correct lateral drift
-const float MAX_LATERAL_CORRECTION = 0.15f;    // Maximum correction for lateral position
 
 // PID state
 float pidIntegral = 0;
@@ -107,6 +126,15 @@ void setup() {
   rotev.ledWrite(0.0f, 0.0f, 0.0f);
   rotev.motorEnable(false);
   
+  // Show mode on LED at startup
+  if (BONUS_MODE) {
+    rotev.ledWrite(0.5f, 0.0f, 0.5f);  // Purple = Bonus mode
+  } else {
+    rotev.ledWrite(0.0f, 0.0f, 0.5f);  // Blue = Straight mode
+  }
+  delay(500);
+  rotev.ledWrite(0.0f, 0.0f, 0.0f);
+  
   // Calculate cruise speed from distance/time
   if (TARGET_TIME_MS > 0) {
     float distM = TARGET_DISTANCE_MM / 1000.0f;
@@ -114,20 +142,18 @@ void setup() {
     baseSpeed = SPEED_CALIBRATION * (distM / timeS);
     baseSpeed = constrain(baseSpeed, MIN_SPEED, MAX_SPEED);
     
-    // Adaptive acceleration/deceleration distances based on speed AND total distance
-    float speedFactor = baseSpeed / MAX_SPEED;  // 0.0 to 1.0
-    float accelBase = 800.0f + (1200.0f * speedFactor);  // 800mm to 2000mm
-    float decelBase = 1200.0f + (1800.0f * speedFactor); // 1200mm to 3000mm
+    // Adaptive acceleration/deceleration distances
+    float speedFactor = baseSpeed / MAX_SPEED;
+    float accelBase = 800.0f + (1200.0f * speedFactor);
+    float decelBase = 1200.0f + (1800.0f * speedFactor);
     
-    // Limit accel+decel to max 70% of total distance (ensure cruise phase exists)
-    float maxAccelDecel = TARGET_DISTANCE_MM * 0.35f;  // 35% each
+    // Limit accel+decel to max 70% of total distance
+    float maxAccelDecel = TARGET_DISTANCE_MM * 0.35f;
     ACCEL_DISTANCE_MM = min(accelBase, maxAccelDecel);
     DECEL_DISTANCE_MM = min(decelBase, maxAccelDecel);
     
-    // Dynamic overshoot compensation based on cruise speed
-    // Higher speed = more momentum = more overshoot
-    // Reduced by 52mm to compensate for undershoot
-    overshootCompensation = max(0.0f, -37.0f + (baseSpeed * 80.0f));  // Adjusted for undershoot
+    // Dynamic overshoot compensation
+    overshootCompensation = max(0.0f, -37.0f + (baseSpeed * 80.0f));
   } else {
     baseSpeed = 0.45f;
     overshootCompensation = 50.0f;
@@ -195,49 +221,50 @@ void loop() {
   float avgDist_mm = (distRight_mm + distLeft_mm) / 2.0f;
   
   // Update odometry - calculate position change
-  // If wheels travel different distances, vehicle is turning
-  float deltaHeading_deg = (distRight_mm - distLeft_mm) / WHEEL_DIAMETER_MM * (180.0f / PI);
+  float deltaHeading_deg = (distRight_mm - distLeft_mm) / WHEELBASE_MM * (180.0f / PI);
   heading_deg += deltaHeading_deg;
   
   // Update position using current heading
   float heading_rad = heading_deg * (PI / 180.0f);
   posX_mm += avgDist_mm * cos(heading_rad);  // Forward component
-  posY_mm += avgDist_mm * sin(heading_rad);  // Lateral component (drift)
+  posY_mm += avgDist_mm * sin(heading_rad);  // Lateral component
   
   distanceMM += avgDist_mm;
 
   uint32_t elapsed = millis() - runStartMs;
-  // Stop early to account for momentum (dynamic compensation based on speed)
-  // Add 50mm to compensate for consistent undershoot
   bool atDistance = (distanceMM >= (TARGET_DISTANCE_MM - overshootCompensation + 50.0f));
-  bool atTime     = (TARGET_TIME_MS > 0 && elapsed >= TARGET_TIME_MS);
+  bool atTime = (TARGET_TIME_MS > 0 && elapsed >= TARGET_TIME_MS);
 
   if (atDistance || atTime) {
     rotev.motorEnable(false);
     going = false;
+    rotev.ledWrite(0.0f, 0.5f, 0.0f);  // Green = finished
   } else {
+    // Running - show cyan LED
+    rotev.ledWrite(0.0f, 0.4f, 0.4f);
+    
     // Get current speed from trapezoidal profile
     float currentSpeed = getTrapezoidalSpeed(distanceMM, TARGET_DISTANCE_MM, baseSpeed);
     
     // Encoder-based correction (balance wheel rotations)
-    float diff = enc1Total - enc2Total;  // positive = right ahead, negative = left ahead
+    float diff = enc1Total - enc2Total;
     float encoderCorrection = diff * CORRECTION_GAIN;
-    encoderCorrection = constrain(encoderCorrection, -0.30f, 0.30f);  // Higher limit
+    encoderCorrection = constrain(encoderCorrection, -0.30f, 0.30f);
     
-    // Lateral position correction (steer back to center if drifted)
-    // Positive posY = drifted right, need to steer left (reduce right motor)
-    float lateralCorrection = -posY_mm * LATERAL_CORRECTION_GAIN;
+    // Lateral position correction
+    float targetLateral = BONUS_MODE ? TARGET_LATERAL_OFFSET_MM : 0.0f;
+    float lateralError = targetLateral - posY_mm;  // positive = need to go right
+    float lateralCorrection = lateralError * LATERAL_CORRECTION_GAIN;
     lateralCorrection = constrain(lateralCorrection, -MAX_LATERAL_CORRECTION, MAX_LATERAL_CORRECTION);
 
-    // PID correction using gyro (keep yaw rate at 0)
+    // PID correction using gyro (keep yaw rate at 0 for straight line)
     float yawRate = rotev.readYawRateDegrees();
-    float error = 0.0f - yawRate;  // target yaw rate is 0
+    float error = 0.0f - yawRate;
     
-    // Only accumulate integral if error is small (prevent windup during large errors)
     if (fabs(error) < 20.0f) {
       pidIntegral += error * dt;
     }
-    pidIntegral = constrain(pidIntegral, -20.0f, 20.0f);  // Tighter anti-windup
+    pidIntegral = constrain(pidIntegral, -20.0f, 20.0f);
     
     float derivative = (error - pidLastError) / dt;
     pidLastError = error;
@@ -245,12 +272,12 @@ void loop() {
     float pidCorrection = PID_KP * error + PID_KI * pidIntegral + PID_KD * derivative;
     pidCorrection = constrain(pidCorrection, -PID_MAX_CORRECTION, PID_MAX_CORRECTION);
 
-    // Combine all corrections (encoder + PID + lateral position)
+    // Combine all corrections
     float totalCorrection = encoderCorrection - pidCorrection + lateralCorrection;
-    totalCorrection = constrain(totalCorrection, -0.50f, 0.50f);  // Higher total limit
+    totalCorrection = constrain(totalCorrection, -0.50f, 0.50f);
 
-    // Apply trim bias to correct constant drift
-    float leftSpeed  = currentSpeed - totalCorrection + TRIM_BIAS;
+    // Apply trim bias
+    float leftSpeed = currentSpeed - totalCorrection + TRIM_BIAS;
     float rightSpeed = currentSpeed + totalCorrection - TRIM_BIAS;
     
     rotev.motorWrite1(-leftSpeed);

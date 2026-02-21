@@ -62,18 +62,18 @@ This index helps you find the right documentation for your needs.
 
 ---
 
-## 🎯 Bonus Curve System
+## 🎯 Bonus Challenge System
 
-### 5. [BONUS_CURVE_EXPLAINED.md](BONUS_CURVE_EXPLAINED.md)
-**Deep dive into curve navigation**
-- Visual track diagrams
-- Waypoint system explained
+### 5. [BONUS_CHALLENGE_EXPLAINED.md](BONUS_CHALLENGE_EXPLAINED.md)
+**Deep dive into bonus challenge**
+- Correct track layout diagrams
+- Lateral offset calculation
 - Gap width strategies
-- Tuning for different gaps
 - Testing progression
+- Competition day workflow
 
 **Time to read:** 20-25 minutes  
-**When to use:** When attempting bonus curves
+**When to use:** When attempting bonus challenge
 
 ---
 
@@ -126,7 +126,7 @@ This index helps you find the right documentation for your needs.
 
 **Week 2:**
 10. Master straight lines
-11. Read [BONUS_CURVE_EXPLAINED.md](BONUS_CURVE_EXPLAINED.md) if attempting bonus
+11. Read [BONUS_CHALLENGE_EXPLAINED.md](BONUS_CHALLENGE_EXPLAINED.md) if attempting bonus
 
 **Competition Day:**
 12. Use [QUICK_REFERENCE.md](QUICK_REFERENCE.md)
@@ -147,8 +147,8 @@ This index helps you find the right documentation for your needs.
 7. Test multiple distances/times
 
 **Week 2:**
-8. Read [BONUS_CURVE_EXPLAINED.md](BONUS_CURVE_EXPLAINED.md)
-9. Test bonus curves
+8. Read [BONUS_CHALLENGE_EXPLAINED.md](BONUS_CHALLENGE_EXPLAINED.md)
+9. Test bonus challenge
 10. Fine-tune parameters
 
 **Competition:**
@@ -167,8 +167,8 @@ This index helps you find the right documentation for your needs.
 **Week 1:**
 5. Calibrate and tune
 6. Optimize PID parameters
-7. Test bonus curves
-8. Customize waypoints if needed
+7. Test bonus challenge
+8. Test lateral offsets
 
 **Competition:**
 9. Use [QUICK_REFERENCE.md](QUICK_REFERENCE.md)
@@ -206,13 +206,13 @@ This index helps you find the right documentation for your needs.
 
 ---
 
-### Goal: "I want to master the bonus curve"
+### Goal: "I want to master the bonus challenge"
 
-1. [README.md](README.md) - "Bonus Curve Strategy" section
-2. [BONUS_CURVE_EXPLAINED.md](BONUS_CURVE_EXPLAINED.md) - Complete read
-3. [CONFIGURATION_GUIDE.md](CONFIGURATION_GUIDE.md) - "Bonus Curve Configuration" section
-4. Follow testing progression in BONUS_CURVE_EXPLAINED
-5. Start wide, gradually narrow gap
+1. [README.md](README.md) - "Understanding the Track Layout" section
+2. [BONUS_CHALLENGE_EXPLAINED.md](BONUS_CHALLENGE_EXPLAINED.md) - Complete read
+3. [CONFIGURATION_GUIDE.md](CONFIGURATION_GUIDE.md) - "Lateral Offset Testing" section
+4. Follow testing progression in BONUS_CHALLENGE_EXPLAINED
+5. Start with wide gap, gradually narrow
 
 ---
 
@@ -243,7 +243,7 @@ This index helps you find the right documentation for your needs.
 | README | Medium | Medium | Getting started |
 | CONFIGURATION_GUIDE | Very Long | Very Deep | Reference & tuning |
 | CALIBRATION_WORKSHEET | Medium | Practical | Testing & documentation |
-| BONUS_CURVE_EXPLAINED | Long | Deep | Curve navigation |
+| BONUS_CHALLENGE_EXPLAINED | Long | Deep | Bonus challenge |
 | QUICK_REFERENCE | Short | Shallow | Competition day |
 
 ---
@@ -265,8 +265,8 @@ This index helps you find the right documentation for your needs.
 ### "What are the PID parameters?"
 → [CONFIGURATION_GUIDE.md](CONFIGURATION_GUIDE.md) - Control Tuning section
 
-### "How do I adjust for different gap widths?"
-→ [BONUS_CURVE_EXPLAINED.md](BONUS_CURVE_EXPLAINED.md) - Tuning for Different Gaps
+### "How do I calculate lateral offset for bonus?"
+→ [BONUS_CHALLENGE_EXPLAINED.md](BONUS_CHALLENGE_EXPLAINED.md) - Calculate Target Lateral Offset
 
 ### "What's the competition strategy?"
 → [CONFIGURATION_GUIDE.md](CONFIGURATION_GUIDE.md) - Competition Strategy section
@@ -284,7 +284,7 @@ This index helps you find the right documentation for your needs.
 
 **Optional prints:**
 3. [CONFIGURATION_GUIDE.md](CONFIGURATION_GUIDE.md) - Parameter reference
-4. [BONUS_CURVE_EXPLAINED.md](BONUS_CURVE_EXPLAINED.md) - If attempting bonus
+4. [BONUS_CHALLENGE_EXPLAINED.md](BONUS_CHALLENGE_EXPLAINED.md) - If attempting bonus
 
 ---
 
@@ -408,8 +408,8 @@ Before competition, make sure you've:
 4. CALIBRATION_WORKSHEET (printed and used)
 5. QUICK_REFERENCE (printed)
 
-**For bonus curves, add:**
-6. BONUS_CURVE_EXPLAINED (complete)
+**For bonus challenge, add:**
+6. BONUS_CHALLENGE_EXPLAINED (complete)
 
 ---
 
@@ -423,6 +423,6 @@ Before competition, make sure you've:
 - [README.md](README.md) - Project overview
 - [CONFIGURATION_GUIDE.md](CONFIGURATION_GUIDE.md) - Complete reference
 - [CALIBRATION_WORKSHEET.md](CALIBRATION_WORKSHEET.md) - Testing worksheet
-- [BONUS_CURVE_EXPLAINED.md](BONUS_CURVE_EXPLAINED.md) - Curve navigation
+- [BONUS_CHALLENGE_EXPLAINED.md](BONUS_CHALLENGE_EXPLAINED.md) - Bonus challenge guide
 - [QUICK_REFERENCE.md](QUICK_REFERENCE.md) - Competition cheat sheet
-- `rotev/rotev.ino` - Main code file
+- `rotev.ino` - Main code file
