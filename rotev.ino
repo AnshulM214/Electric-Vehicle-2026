@@ -21,8 +21,8 @@ RotEv rotev;
 // ========== MAIN CONFIGURATION ==========
 
 // TARGET PARAMETERS (Science Olympiad requirements)
-const float TARGET_DISTANCE_MM = 1000.0f;   // 7000 to 10000 mm (7.0 to 10.0 m) - START WITH 1m FOR TESTING!
-const uint32_t TARGET_TIME_MS  = 5000;      // 10000 to 20000 ms (10.0 to 20.0 s) - START WITH 5s FOR TESTING!
+const float TARGET_DISTANCE_MM = 10000.0f;  // 7000 to 10000 mm (7.0 to 10.0 m)
+const uint32_t TARGET_TIME_MS  = 10000;     // 10000 to 20000 ms (10.0 to 20.0 s)
 
 // BONUS MODE CONFIGURATION
 const bool BONUS_MODE = false;              // true = aim for lateral offset, false = centered
