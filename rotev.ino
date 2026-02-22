@@ -37,24 +37,24 @@ const float WHEEL_DIAMETER_MM = 53.0f;      // Measure your wheel diameter
 const float WHEELBASE_MM = 120.0f;          // Distance between left and right wheels
 
 // CONTROL TUNING
-const float CORRECTION_GAIN = 0.035f;       // Encoder-based correction strength
-const float PID_KP = 0.020f;                // Proportional gain
-const float PID_KI = 0.0002f;               // Integral gain (anti-windup)
-const float PID_KD = 0.015f;                // Derivative gain (damping)
-const float PID_MAX_CORRECTION = 0.25f;     // Maximum PID correction
+const float CORRECTION_GAIN = 0.045f;       // Encoder-based correction strength
+const float PID_KP = 0.025f;                // Proportional gain
+const float PID_KI = 0.0003f;               // Integral gain (anti-windup)
+const float PID_KD = 0.018f;                // Derivative gain (damping)
+const float PID_MAX_CORRECTION = 0.30f;     // Maximum PID correction
 
 // LATERAL TRACKING (for bonus mode)
-const float LATERAL_CORRECTION_GAIN = 0.020f;  // How aggressively to reach target offset
-const float MAX_LATERAL_CORRECTION = 0.20f;    // Maximum lateral correction
+const float LATERAL_CORRECTION_GAIN = 0.025f;  // How aggressively to reach target offset
+const float MAX_LATERAL_CORRECTION = 0.25f;    // Maximum lateral correction
 
 // SPEED PROFILE
-const float MIN_SPEED = 0.15f;              // Starting/ending speed (lower for smoother start)
-const float MAX_SPEED = 0.95f;              // Maximum cruise speed (slightly below full for smoothness)
-const float SPEED_CALIBRATION = 0.65f;      // Speed multiplier for time accuracy
+const float MIN_SPEED = 0.20f;              // Starting/ending speed
+const float MAX_SPEED = 0.70f;              // Maximum cruise speed
+const float SPEED_CALIBRATION = 1.2f;       // Speed multiplier for time accuracy
 
 // Adaptive parameters (calculated in setup)
-float ACCEL_DISTANCE_MM = 1500.0f;
-float DECEL_DISTANCE_MM = 2000.0f;
+float ACCEL_DISTANCE_MM = 800.0f;
+float DECEL_DISTANCE_MM = 1000.0f;
 float overshootCompensation = 35.0f;
 
 // ========== INTERNAL CONSTANTS ==========
@@ -144,15 +144,9 @@ void setup() {
     baseSpeed = SPEED_CALIBRATION * requiredSpeed;
     baseSpeed = constrain(baseSpeed, MIN_SPEED, MAX_SPEED);
     
-    // Adaptive acceleration/deceleration distances (longer for smoother motion)
-    float speedFactor = baseSpeed / MAX_SPEED;
-    float accelBase = 1000.0f + (1500.0f * speedFactor);  // Longer: 1000-2500mm
-    float decelBase = 1200.0f + (1800.0f * speedFactor);  // Longer: 1200-3000mm
-    
-    // Limit accel+decel to max 70% of total distance
-    float maxAccelDecel = TARGET_DISTANCE_MM * 0.35f;
-    ACCEL_DISTANCE_MM = min(accelBase, maxAccelDecel);
-    DECEL_DISTANCE_MM = min(decelBase, maxAccelDecel);
+    // Fixed acceleration/deceleration distances for consistent behavior
+    ACCEL_DISTANCE_MM = 800.0f;   // Fixed 80cm acceleration
+    DECEL_DISTANCE_MM = 1000.0f;  // Fixed 1m deceleration
     
     // Dynamic overshoot compensation
     overshootCompensation = max(0.0f, 20.0f + (baseSpeed * 60.0f));
@@ -276,7 +270,7 @@ void loop() {
 
     // Combine all corrections
     float totalCorrection = encoderCorrection - pidCorrection + lateralCorrection;
-    totalCorrection = constrain(totalCorrection, -0.50f, 0.50f);
+    totalCorrection = constrain(totalCorrection, -0.60f, 0.60f);
 
     // Apply trim bias
     float leftSpeed = currentSpeed - totalCorrection + TRIM_BIAS;
@@ -286,5 +280,5 @@ void loop() {
     rotev.motorWrite2(rightSpeed);
   }
 
-  delay(5);  // 200Hz loop frequency for smoother, less choppy control
+  delay(10);  // 100Hz loop frequency for smooth, non-choppy control
 }
