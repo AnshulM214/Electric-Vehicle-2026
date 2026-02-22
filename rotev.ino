@@ -21,8 +21,8 @@ RotEv rotev;
 // ========== MAIN CONFIGURATION ==========
 
 // TARGET PARAMETERS (Science Olympiad requirements)
-const float TARGET_DISTANCE_MM = 8000.0f;   // 7000 to 10000 mm (7.0 to 10.0 m)
-const uint32_t TARGET_TIME_MS  = 15000;     // 10000 to 20000 ms (10.0 to 20.0 s)
+const float TARGET_DISTANCE_MM = 1000.0f;   // 7000 to 10000 mm (7.0 to 10.0 m) - START WITH 1m FOR TESTING!
+const uint32_t TARGET_TIME_MS  = 5000;      // 10000 to 20000 ms (10.0 to 20.0 s) - START WITH 5s FOR TESTING!
 
 // BONUS MODE CONFIGURATION
 const bool BONUS_MODE = false;              // true = aim for lateral offset, false = centered
@@ -48,9 +48,9 @@ const float LATERAL_CORRECTION_GAIN = 0.020f;  // How aggressively to reach targ
 const float MAX_LATERAL_CORRECTION = 0.20f;    // Maximum lateral correction
 
 // SPEED PROFILE
-const float MIN_SPEED = 0.10f;              // Starting/ending speed
-const float MAX_SPEED = 0.75f;              // Maximum cruise speed
-const float SPEED_CALIBRATION = 2.0f;       // Speed multiplier for time accuracy
+const float MIN_SPEED = 0.25f;              // Starting/ending speed (increased for actual movement)
+const float MAX_SPEED = 1.0f;               // Maximum cruise speed (increased to full power)
+const float SPEED_CALIBRATION = 0.5f;       // Speed multiplier for time accuracy (reduced to compensate)
 
 // Adaptive parameters (calculated in setup)
 float ACCEL_DISTANCE_MM = 1500.0f;
@@ -139,23 +139,25 @@ void setup() {
   if (TARGET_TIME_MS > 0) {
     float distM = TARGET_DISTANCE_MM / 1000.0f;
     float timeS = TARGET_TIME_MS / 1000.0f;
-    baseSpeed = SPEED_CALIBRATION * (distM / timeS);
+    // Calculate required average speed, then apply calibration
+    float requiredSpeed = distM / timeS;
+    baseSpeed = SPEED_CALIBRATION * requiredSpeed;
     baseSpeed = constrain(baseSpeed, MIN_SPEED, MAX_SPEED);
     
-    // Adaptive acceleration/deceleration distances
+    // Adaptive acceleration/deceleration distances (shorter for responsiveness)
     float speedFactor = baseSpeed / MAX_SPEED;
-    float accelBase = 800.0f + (1200.0f * speedFactor);
-    float decelBase = 1200.0f + (1800.0f * speedFactor);
+    float accelBase = 400.0f + (800.0f * speedFactor);   // Shorter: 400-1200mm
+    float decelBase = 600.0f + (1200.0f * speedFactor);  // Shorter: 600-1800mm
     
-    // Limit accel+decel to max 70% of total distance
-    float maxAccelDecel = TARGET_DISTANCE_MM * 0.35f;
+    // Limit accel+decel to max 60% of total distance
+    float maxAccelDecel = TARGET_DISTANCE_MM * 0.30f;
     ACCEL_DISTANCE_MM = min(accelBase, maxAccelDecel);
     DECEL_DISTANCE_MM = min(decelBase, maxAccelDecel);
     
     // Dynamic overshoot compensation
-    overshootCompensation = max(0.0f, -37.0f + (baseSpeed * 80.0f));
+    overshootCompensation = max(0.0f, 20.0f + (baseSpeed * 60.0f));
   } else {
-    baseSpeed = 0.45f;
+    baseSpeed = 0.60f;
     overshootCompensation = 50.0f;
   }
   
@@ -232,7 +234,7 @@ void loop() {
   distanceMM += avgDist_mm;
 
   uint32_t elapsed = millis() - runStartMs;
-  bool atDistance = (distanceMM >= (TARGET_DISTANCE_MM - overshootCompensation + 50.0f));
+  bool atDistance = (distanceMM >= (TARGET_DISTANCE_MM - overshootCompensation));
   bool atTime = (TARGET_TIME_MS > 0 && elapsed >= TARGET_TIME_MS);
 
   if (atDistance || atTime) {
