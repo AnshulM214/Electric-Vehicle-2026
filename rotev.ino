@@ -32,27 +32,25 @@ const float TARGET_LATERAL_OFFSET_MM = 0.0f; // Lateral offset to aim for (+ = r
                                              // Example: If cans are at +300mm and -700mm, set to -200mm
 
 // VEHICLE CALIBRATION
-const float TRIM_BIAS = 0.00f;              // Adjust if vehicle curves consistently:
-                                            // If curves LEFT: increase (try 0.02, 0.04, 0.06)
-                                            // If curves RIGHT: decrease (try -0.02, -0.04, -0.06)
+const float TRIM_BIAS = 0.03f;              // Adjust if vehicle drifts (+ = left bias, - = right bias)
 const float WHEEL_DIAMETER_MM = 53.0f;      // Measure your wheel diameter
 const float WHEELBASE_MM = 120.0f;          // Distance between left and right wheels
 
 // CONTROL TUNING
-const float CORRECTION_GAIN = 0.08f;        // Encoder-based correction strength (increased for faster correction)
-const float PID_KP = 0.045f;                // Proportional gain (increased significantly)
-const float PID_KI = 0.0005f;               // Integral gain (increased to eliminate steady-state error)
-const float PID_KD = 0.025f;                // Derivative gain (increased for better damping)
-const float PID_MAX_CORRECTION = 0.40f;     // Maximum PID correction (increased)
+const float CORRECTION_GAIN = 0.035f;       // Encoder-based correction strength
+const float PID_KP = 0.020f;                // Proportional gain
+const float PID_KI = 0.0002f;               // Integral gain (anti-windup)
+const float PID_KD = 0.015f;                // Derivative gain (damping)
+const float PID_MAX_CORRECTION = 0.25f;     // Maximum PID correction
 
 // LATERAL TRACKING (for bonus mode)
-const float LATERAL_CORRECTION_GAIN = 0.040f;  // How aggressively to reach target offset (doubled)
-const float MAX_LATERAL_CORRECTION = 0.30f;    // Maximum lateral correction (increased)
+const float LATERAL_CORRECTION_GAIN = 0.020f;  // How aggressively to reach target offset
+const float MAX_LATERAL_CORRECTION = 0.20f;    // Maximum lateral correction
 
 // SPEED PROFILE
-const float MIN_SPEED = 0.25f;              // Starting/ending speed (increased for actual movement)
-const float MAX_SPEED = 1.0f;               // Maximum cruise speed (increased to full power)
-const float SPEED_CALIBRATION = 0.5f;       // Speed multiplier for time accuracy (reduced to compensate)
+const float MIN_SPEED = 0.15f;              // Starting/ending speed (lower for smoother start)
+const float MAX_SPEED = 0.95f;              // Maximum cruise speed (slightly below full for smoothness)
+const float SPEED_CALIBRATION = 0.65f;      // Speed multiplier for time accuracy
 
 // Adaptive parameters (calculated in setup)
 float ACCEL_DISTANCE_MM = 1500.0f;
@@ -146,13 +144,13 @@ void setup() {
     baseSpeed = SPEED_CALIBRATION * requiredSpeed;
     baseSpeed = constrain(baseSpeed, MIN_SPEED, MAX_SPEED);
     
-    // Adaptive acceleration/deceleration distances (shorter for responsiveness)
+    // Adaptive acceleration/deceleration distances (longer for smoother motion)
     float speedFactor = baseSpeed / MAX_SPEED;
-    float accelBase = 400.0f + (800.0f * speedFactor);   // Shorter: 400-1200mm
-    float decelBase = 600.0f + (1200.0f * speedFactor);  // Shorter: 600-1800mm
+    float accelBase = 1000.0f + (1500.0f * speedFactor);  // Longer: 1000-2500mm
+    float decelBase = 1200.0f + (1800.0f * speedFactor);  // Longer: 1200-3000mm
     
-    // Limit accel+decel to max 60% of total distance
-    float maxAccelDecel = TARGET_DISTANCE_MM * 0.30f;
+    // Limit accel+decel to max 70% of total distance
+    float maxAccelDecel = TARGET_DISTANCE_MM * 0.35f;
     ACCEL_DISTANCE_MM = min(accelBase, maxAccelDecel);
     DECEL_DISTANCE_MM = min(decelBase, maxAccelDecel);
     
@@ -276,9 +274,9 @@ void loop() {
     float pidCorrection = PID_KP * error + PID_KI * pidIntegral + PID_KD * derivative;
     pidCorrection = constrain(pidCorrection, -PID_MAX_CORRECTION, PID_MAX_CORRECTION);
 
-    // Combine all corrections (increased max to allow stronger correction)
+    // Combine all corrections
     float totalCorrection = encoderCorrection - pidCorrection + lateralCorrection;
-    totalCorrection = constrain(totalCorrection, -0.70f, 0.70f);
+    totalCorrection = constrain(totalCorrection, -0.50f, 0.50f);
 
     // Apply trim bias
     float leftSpeed = currentSpeed - totalCorrection + TRIM_BIAS;
@@ -288,5 +286,5 @@ void loop() {
     rotev.motorWrite2(rightSpeed);
   }
 
-  delay(2);  // Higher loop frequency (500Hz) for smoother control
+  delay(5);  // 200Hz loop frequency for smoother, less choppy control
 }
