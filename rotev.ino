@@ -32,20 +32,22 @@ const float TARGET_LATERAL_OFFSET_MM = 0.0f; // Lateral offset to aim for (+ = r
                                              // Example: If cans are at +300mm and -700mm, set to -200mm
 
 // VEHICLE CALIBRATION
-const float TRIM_BIAS = 0.03f;              // Adjust if vehicle drifts (+ = left bias, - = right bias)
+const float TRIM_BIAS = 0.00f;              // Adjust if vehicle curves consistently:
+                                            // If curves LEFT: increase (try 0.02, 0.04, 0.06)
+                                            // If curves RIGHT: decrease (try -0.02, -0.04, -0.06)
 const float WHEEL_DIAMETER_MM = 53.0f;      // Measure your wheel diameter
 const float WHEELBASE_MM = 120.0f;          // Distance between left and right wheels
 
 // CONTROL TUNING
-const float CORRECTION_GAIN = 0.035f;       // Encoder-based correction strength
-const float PID_KP = 0.020f;                // Proportional gain
-const float PID_KI = 0.0002f;               // Integral gain (anti-windup)
-const float PID_KD = 0.015f;                // Derivative gain (damping)
-const float PID_MAX_CORRECTION = 0.25f;     // Maximum PID correction
+const float CORRECTION_GAIN = 0.08f;        // Encoder-based correction strength (increased for faster correction)
+const float PID_KP = 0.045f;                // Proportional gain (increased significantly)
+const float PID_KI = 0.0005f;               // Integral gain (increased to eliminate steady-state error)
+const float PID_KD = 0.025f;                // Derivative gain (increased for better damping)
+const float PID_MAX_CORRECTION = 0.40f;     // Maximum PID correction (increased)
 
 // LATERAL TRACKING (for bonus mode)
-const float LATERAL_CORRECTION_GAIN = 0.020f;  // How aggressively to reach target offset
-const float MAX_LATERAL_CORRECTION = 0.20f;    // Maximum lateral correction
+const float LATERAL_CORRECTION_GAIN = 0.040f;  // How aggressively to reach target offset (doubled)
+const float MAX_LATERAL_CORRECTION = 0.30f;    // Maximum lateral correction (increased)
 
 // SPEED PROFILE
 const float MIN_SPEED = 0.25f;              // Starting/ending speed (increased for actual movement)
@@ -274,9 +276,9 @@ void loop() {
     float pidCorrection = PID_KP * error + PID_KI * pidIntegral + PID_KD * derivative;
     pidCorrection = constrain(pidCorrection, -PID_MAX_CORRECTION, PID_MAX_CORRECTION);
 
-    // Combine all corrections
+    // Combine all corrections (increased max to allow stronger correction)
     float totalCorrection = encoderCorrection - pidCorrection + lateralCorrection;
-    totalCorrection = constrain(totalCorrection, -0.50f, 0.50f);
+    totalCorrection = constrain(totalCorrection, -0.70f, 0.70f);
 
     // Apply trim bias
     float leftSpeed = currentSpeed - totalCorrection + TRIM_BIAS;
