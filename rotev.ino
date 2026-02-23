@@ -17,7 +17,8 @@ const float MOTOR_BIAS_LEFT = 1.0;
 
 // --- Bonus Challenge Configuration ---
 const bool BONUS_MODE = false;             // true = aim for lateral offset, false = centered
-const float TARGET_LATERAL_OFFSET_M = 0.0; // Lateral offset in meters (+ = right, - = left)
+const float TARGET_LATERAL_OFFSET_M = -0.5; // Lateral offset in meters (+ = right, - = left)
+                                            // DEFAULT: -0.5m (for testing with cans at -1.0m and 0.0m)
                                            // SUPERVISOR'S CAN (FIXED): -1.0m (1m left of center)
                                            // YOUR CAN: You place it (must be 1.0m from supervisor's can)
                                            // 
@@ -77,12 +78,17 @@ void setup() {
   
   Serial.println("=== Science Olympiad EV ===");
   Serial.print("Mode: ");
-  Serial.println(BONUS_MODE ? "BONUS CHALLENGE" : "STRAIGHT LINE");
+  if (BONUS_MODE) {
+    Serial.println("*** BONUS CHALLENGE MODE ***");
+    Serial.print("Target Lateral Offset: "); Serial.print(TARGET_LATERAL_OFFSET_M); Serial.println(" m");
+    if (TARGET_LATERAL_OFFSET_M == 0.0) {
+      Serial.println("WARNING: Lateral offset is 0.0m - same as straight mode!");
+    }
+  } else {
+    Serial.println("STRAIGHT LINE MODE");
+  }
   Serial.print("Target Distance: "); Serial.print(TARGET_DISTANCE_M); Serial.println(" m");
   Serial.print("Target Time: "); Serial.print(TOTAL_RUN_WINDOW_S); Serial.println(" s");
-  if (BONUS_MODE) {
-    Serial.print("Lateral Offset: "); Serial.print(TARGET_LATERAL_OFFSET_M); Serial.println(" m");
-  }
 }
 
 void loop() {
@@ -193,6 +199,8 @@ void executeTimedRun() {
     if (BONUS_MODE) {
       Serial.print(" | Y:"); Serial.print(lateralPosition, 3);
       Serial.print(" | Ytgt:"); Serial.print(TARGET_LATERAL_OFFSET_M, 3);
+      Serial.print(" | Yerr:"); Serial.print(TARGET_LATERAL_OFFSET_M - lateralPosition, 3);
+      Serial.print(" | Hdes:"); Serial.print(desiredHeading, 3);
     }
     Serial.println();
     
