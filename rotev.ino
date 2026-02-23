@@ -1,284 +1,279 @@
-/*
-* Science Olympiad Electric Vehicle - Tektite Standard Kit
-* 
-* TRACK LAYOUT:
-* - Straight run from Start Point to Target Point (7.0 to 10.0 meters)
-* - Bonus Line at halfway point (perpendicular to track)
-* - Two cans on Bonus Line, 1.0m apart vertically
-* - Vehicle must pass between cans for bonus points
-* 
-* FEATURES:
-* - Precision distance control (0.01m increments)
-* - Precision timing (0.5s increments)
-* - Straight-line mode: Drive centered
-* - Bonus mode: Drive with lateral offset to pass between cans
-*/
-
 #include <TektiteRotEv.h>
 
 RotEv rotev;
 
-// ========== MAIN CONFIGURATION ==========
+// ========== CONFIGURATION ==========
 
-// TARGET PARAMETERS (Science Olympiad requirements)
-const float TARGET_DISTANCE_MM = 10000.0f;  // 7000 to 10000 mm (7.0 to 10.0 m)
-const uint32_t TARGET_TIME_MS  = 10000;     // 10000 to 20000 ms (10.0 to 20.0 s)
+// --- Physical Constants ---
+const float WHEEL_DIAMETER_M = 0.053; 
+const float WHEELBASE_M = 0.120;           // Distance between left and right wheels
+const float MAX_SPEED_MPS = 0.85;      
+const float TARGET_DISTANCE_M = 10.0;      // 7.0 to 10.0 meters
+const float TOTAL_RUN_WINDOW_S = 10.0;     // 10.0 to 20.0 seconds
 
-// BONUS MODE CONFIGURATION
-const bool BONUS_MODE = false;              // true = aim for lateral offset, false = centered
-const float TARGET_LATERAL_OFFSET_MM = 0.0f; // Lateral offset to aim for (+ = right, - = left)
-                                             // Set this to pass between the bonus cans
-                                             // Example: If cans are at +500mm and -500mm, set to 0
-                                             // Example: If cans are at +300mm and -700mm, set to -200mm
+// --- Motor Balancing ---
+const float MOTOR_BIAS_RIGHT = 1.0;   
+const float MOTOR_BIAS_LEFT = 1.0;   
 
-// VEHICLE CALIBRATION
-const float TRIM_BIAS = 0.03f;              // Adjust if vehicle drifts (+ = left bias, - = right bias)
-const float WHEEL_DIAMETER_MM = 53.0f;      // Measure your wheel diameter
-const float WHEELBASE_MM = 120.0f;          // Distance between left and right wheels
+// --- Bonus Challenge Configuration ---
+const bool BONUS_MODE = false;             // true = aim for lateral offset, false = centered
+const float TARGET_LATERAL_OFFSET_M = 0.0; // Lateral offset in meters (+ = right, - = left)
+                                           // Example: If cans at +0.5m and -0.5m, set to 0.0
+                                           // Example: If cans at +0.3m and -0.7m, set to -0.2
 
-// CONTROL TUNING
-const float CORRECTION_GAIN = 0.045f;       // Encoder-based correction strength
-const float PID_KP = 0.025f;                // Proportional gain
-const float PID_KI = 0.0003f;               // Integral gain (anti-windup)
-const float PID_KD = 0.018f;                // Derivative gain (damping)
-const float PID_MAX_CORRECTION = 0.30f;     // Maximum PID correction
+// --- PID Gains (Heading Control) ---
+float Kp_heading = 1.2;  
+float Ki_heading = 0.04; 
+float Kd_heading = 0.1;  
 
-// LATERAL TRACKING (for bonus mode)
-const float LATERAL_CORRECTION_GAIN = 0.025f;  // How aggressively to reach target offset
-const float MAX_LATERAL_CORRECTION = 0.25f;    // Maximum lateral correction
+// --- Lateral Control Gains (Bonus Mode) ---
+float Kp_lateral = 0.8;   // Proportional gain for lateral position
+float Ki_lateral = 0.02;  // Integral gain for lateral position
+float Kd_lateral = 0.05;  // Derivative gain for lateral position
 
-// SPEED PROFILE
-const float MIN_SPEED = 0.20f;              // Starting/ending speed
-const float MAX_SPEED = 0.70f;              // Maximum cruise speed
-const float SPEED_CALIBRATION = 1.2f;       // Speed multiplier for time accuracy
+// ========== GLOBAL VARIABLES ==========
+float currentHeading = 0;
+float integralHeading = 0; 
+float lastYawRate = 0;
+float distanceTraveled = 0;
+float lateralPosition = 0;      // Current lateral position (Y coordinate)
+float integralLateral = 0;      // Integral term for lateral control
+float lastLateralError = 0;     // For lateral derivative
+float lastEnc1 = 0;
+float lastEnc2 = 0;
+unsigned long lastUpdateTime = 0;
+bool isRunning = false;
+float gyroOffset = 0;
 
-// Adaptive parameters (calculated in setup)
-float ACCEL_DISTANCE_MM = 800.0f;
-float DECEL_DISTANCE_MM = 1000.0f;
-float overshootCompensation = 35.0f;
-
-// ========== INTERNAL CONSTANTS ==========
-const float MM_PER_DEG = (3.14159265f * WHEEL_DIAMETER_MM) / 360.0f;
-float baseSpeed;
-
-// ========== STATE VARIABLES ==========
-bool going = false;
-bool goPressed = false;
-
-// Encoder state
-float enc1Prev = 0, enc2Prev = 0;
-float enc1Total = 0, enc2Total = 0;
-float distanceMM = 0;
-uint32_t runStartMs = 0;
-
-// Odometry state (track position on field)
-float posX_mm = 0;        // Forward distance along track
-float posY_mm = 0;        // Lateral position (0 = center, + = right, - = left)
-float heading_deg = 0;    // Current heading angle (0 = straight forward)
-
-// PID state
-float pidIntegral = 0;
-float pidLastError = 0;
-uint32_t lastTimeUs = 0;
-
-float angleDelta(float now, float prev) {
-  float d = now - prev;
-  if (d > 180.0f)  d -= 360.0f;
-  if (d < -180.0f) d += 360.0f;
-  return d;
-}
-
-// Ultra-smooth septic (7th order) S-curve velocity profile
-// Provides continuous derivatives up to 4th order for imperceptible motion
-float getTrapezoidalSpeed(float currentDistance, float targetDistance, float maxSpeed) {
-  float speedRange = maxSpeed - MIN_SPEED;
+// ========== GYRO CALIBRATION ==========
+void setupGyro() {
+  rotev.ledWrite(0, 0, 1); // Blue for calibration
+  Serial.println("Calibrating Gyro... DO NOT MOVE");
+  float sum = 0;
+  for(int i = 0; i < 200; i++) {
+    sum += rotev.readYawRate();
+    delay(10);
+  }
+  gyroOffset = sum / 200.0;
+  Serial.print("Gyro Offset: "); Serial.println(gyroOffset);
   
-  // Acceleration phase - septic smoothstep (7th order polynomial)
-  if (currentDistance < ACCEL_DISTANCE_MM) {
-    float x = currentDistance / ACCEL_DISTANCE_MM;
-    // Septic smoothstep: -20x^7 + 70x^6 - 84x^5 + 35x^4
-    // Maximum smoothness with continuous 4th derivative
-    float x2 = x * x;
-    float x3 = x2 * x;
-    float x4 = x3 * x;
-    float smoothRatio = x4 * (35.0f - 84.0f * x + 70.0f * x2 - 20.0f * x3);
-    return MIN_SPEED + speedRange * smoothRatio;
-  }
-  // Deceleration phase - septic smoothstep
-  else if (currentDistance > (targetDistance - DECEL_DISTANCE_MM)) {
-    float distRemaining = targetDistance - currentDistance;
-    float x = distRemaining / DECEL_DISTANCE_MM;
-    // Same septic smoothstep for deceleration
-    float x2 = x * x;
-    float x3 = x2 * x;
-    float x4 = x3 * x;
-    float smoothRatio = x4 * (35.0f - 84.0f * x + 70.0f * x2 - 20.0f * x3);
-    return MIN_SPEED + speedRange * smoothRatio;
-  }
-  // Cruise phase
-  else {
-    return maxSpeed;
+  // Flash green to show calibration is done
+  rotev.ledWrite(0, 1, 0);
+  delay(300);
+  
+  // Show mode indicator
+  if (BONUS_MODE) {
+    rotev.ledWrite(0.5, 0, 0.5); // Purple = Bonus mode
+  } else {
+    rotev.ledWrite(0, 0.2, 0);   // Dim green = Straight mode
   }
 }
 
 void setup() {
+  Serial.begin(115200);
   rotev.begin();
-  rotev.ledWrite(0.0f, 0.0f, 0.0f);
-  rotev.motorEnable(false);
+  setupGyro();
   
-  // Show mode on LED at startup
+  Serial.println("=== Science Olympiad EV ===");
+  Serial.print("Mode: ");
+  Serial.println(BONUS_MODE ? "BONUS CHALLENGE" : "STRAIGHT LINE");
+  Serial.print("Target Distance: "); Serial.print(TARGET_DISTANCE_M); Serial.println(" m");
+  Serial.print("Target Time: "); Serial.print(TOTAL_RUN_WINDOW_S); Serial.println(" s");
   if (BONUS_MODE) {
-    rotev.ledWrite(0.5f, 0.0f, 0.5f);  // Purple = Bonus mode
-  } else {
-    rotev.ledWrite(0.0f, 0.0f, 0.5f);  // Blue = Straight mode
+    Serial.print("Lateral Offset: "); Serial.print(TARGET_LATERAL_OFFSET_M); Serial.println(" m");
   }
-  delay(500);
-  rotev.ledWrite(0.0f, 0.0f, 0.0f);
-  
-  // Calculate cruise speed from distance/time
-  if (TARGET_TIME_MS > 0) {
-    float distM = TARGET_DISTANCE_MM / 1000.0f;
-    float timeS = TARGET_TIME_MS / 1000.0f;
-    // Calculate required average speed, then apply calibration
-    float requiredSpeed = distM / timeS;
-    baseSpeed = SPEED_CALIBRATION * requiredSpeed;
-    baseSpeed = constrain(baseSpeed, MIN_SPEED, MAX_SPEED);
-    
-    // Fixed acceleration/deceleration distances for consistent behavior
-    ACCEL_DISTANCE_MM = 800.0f;   // Fixed 80cm acceleration
-    DECEL_DISTANCE_MM = 1000.0f;  // Fixed 1m deceleration
-    
-    // Dynamic overshoot compensation
-    overshootCompensation = max(0.0f, 20.0f + (baseSpeed * 60.0f));
-  } else {
-    baseSpeed = 0.60f;
-    overshootCompensation = 50.0f;
-  }
-  
-  enc1Prev = rotev.enc1AngleDegrees();
-  enc2Prev = rotev.enc2AngleDegrees();
-  lastTimeUs = micros();
 }
 
 void loop() {
-  if (rotev.goButtonPressed()) {
-    goPressed = true;
-  }
-  if (rotev.stopButtonPressed()) {
-    going = false;
-    rotev.motorEnable(false);
-  }
-  if (!rotev.goButtonPressed() && goPressed) {
-    goPressed = false;
-    going = true;
-    runStartMs = millis();
-    distanceMM = 0;
-    enc1Total = 0;
-    enc2Total = 0;
-    enc1Prev = rotev.enc1AngleDegrees();
-    enc2Prev = rotev.enc2AngleDegrees();
-    pidIntegral = 0;
-    pidLastError = 0;
-    lastTimeUs = micros();
-    // Reset odometry
-    posX_mm = 0;
-    posY_mm = 0;
-    heading_deg = 0;
-  }
-
-  if (!going) {
-    rotev.ledWrite(0.3f, 0.0f, 0.3f);
-    delay(10);
-    return;
-  }
-
-  rotev.ledWrite(0.0f, 0.0f, 0.4f);
-  rotev.motorEnable(true);
-
-  // Calculate dt for PID
-  uint32_t nowUs = micros();
-  float dt = (nowUs - lastTimeUs) / 1000000.0f;
-  if (dt <= 0 || dt > 0.1f) dt = 0.005f;
-  lastTimeUs = nowUs;
-
-  // Update encoders (enc1 = right, increases forward; enc2 = left, decreases forward)
-  float e1 = rotev.enc1AngleDegrees();
-  float e2 = rotev.enc2AngleDegrees();
-  float d1 = angleDelta(e1, enc1Prev);   // right wheel delta (positive = forward)
-  float d2 = -angleDelta(e2, enc2Prev);  // left wheel delta (INVERTED: negative reading = forward)
-  enc1Prev = e1;
-  enc2Prev = e2;
-  enc1Total += d1;  // right wheel cumulative
-  enc2Total += d2;  // left wheel cumulative
-  
-  // Calculate distance traveled by each wheel
-  float distRight_mm = d1 * MM_PER_DEG;
-  float distLeft_mm = d2 * MM_PER_DEG;
-  float avgDist_mm = (distRight_mm + distLeft_mm) / 2.0f;
-  
-  // Update odometry - calculate position change
-  float deltaHeading_deg = (distRight_mm - distLeft_mm) / WHEELBASE_MM * (180.0f / PI);
-  heading_deg += deltaHeading_deg;
-  
-  // Update position using current heading
-  float heading_rad = heading_deg * (PI / 180.0f);
-  posX_mm += avgDist_mm * cos(heading_rad);  // Forward component
-  posY_mm += avgDist_mm * sin(heading_rad);  // Lateral component
-  
-  distanceMM += avgDist_mm;
-
-  uint32_t elapsed = millis() - runStartMs;
-  bool atDistance = (distanceMM >= (TARGET_DISTANCE_MM - overshootCompensation));
-  bool atTime = (TARGET_TIME_MS > 0 && elapsed >= TARGET_TIME_MS);
-
-  if (atDistance || atTime) {
-    rotev.motorEnable(false);
-    going = false;
-    rotev.ledWrite(0.0f, 0.5f, 0.0f);  // Green = finished
-  } else {
-    // Running - show cyan LED
-    rotev.ledWrite(0.0f, 0.4f, 0.4f);
+  // Check for button press
+  if (rotev.goButtonPressed() && !isRunning) {
+    unsigned long firstClickTime = millis();
+    bool secondClickDetected = false;
     
-    // Get current speed from trapezoidal profile
-    float currentSpeed = getTrapezoidalSpeed(distanceMM, TARGET_DISTANCE_MM, baseSpeed);
-    
-    // Encoder-based correction (balance wheel rotations)
-    float diff = enc1Total - enc2Total;
-    float encoderCorrection = diff * CORRECTION_GAIN;
-    encoderCorrection = constrain(encoderCorrection, -0.30f, 0.30f);
-    
-    // Lateral position correction
-    float targetLateral = BONUS_MODE ? TARGET_LATERAL_OFFSET_MM : 0.0f;
-    float lateralError = targetLateral - posY_mm;  // positive = need to go right
-    float lateralCorrection = lateralError * LATERAL_CORRECTION_GAIN;
-    lateralCorrection = constrain(lateralCorrection, -MAX_LATERAL_CORRECTION, MAX_LATERAL_CORRECTION);
-
-    // PID correction using gyro (keep yaw rate at 0 for straight line)
-    float yawRate = rotev.readYawRateDegrees();
-    float error = 0.0f - yawRate;
-    
-    if (fabs(error) < 20.0f) {
-      pidIntegral += error * dt;
+    // Wait up to 400ms to see if a second click happens
+    while (millis() - firstClickTime < 400) {
+      delay(50);
+      if (!rotev.goButtonPressed()) {
+         while (millis() - firstClickTime < 400) {
+           if (rotev.goButtonPressed()) {
+             secondClickDetected = true;
+             break;
+           }
+         }
+      }
+      if (secondClickDetected) break;
     }
-    pidIntegral = constrain(pidIntegral, -20.0f, 20.0f);
-    
-    float derivative = (error - pidLastError) / dt;
-    pidLastError = error;
-    
-    float pidCorrection = PID_KP * error + PID_KI * pidIntegral + PID_KD * derivative;
-    pidCorrection = constrain(pidCorrection, -PID_MAX_CORRECTION, PID_MAX_CORRECTION);
 
-    // Combine all corrections
-    float totalCorrection = encoderCorrection - pidCorrection + lateralCorrection;
-    totalCorrection = constrain(totalCorrection, -0.60f, 0.60f);
-
-    // Apply trim bias
-    float leftSpeed = currentSpeed - totalCorrection + TRIM_BIAS;
-    float rightSpeed = currentSpeed + totalCorrection - TRIM_BIAS;
-    
-    rotev.motorWrite1(-leftSpeed);
-    rotev.motorWrite2(rightSpeed);
+    if (secondClickDetected) {
+      // Double click: Reset Gyro
+      setupGyro();
+    } else {
+      // Single click: Start Run
+      executeTimedRun();
+    }
   }
 
-  delay(10);  // 100Hz loop frequency for smooth, non-choppy control
+  if (rotev.stopButtonPressed()) {
+    stopRobot();
+  }
+}
+
+// ========== HELPER FUNCTIONS ==========
+float handleRollover(float current, float last) {
+  float diff = current - last;
+  if (diff > PI) diff -= 2 * PI;
+  if (diff < -PI) diff += 2 * PI;
+  return diff;
+}
+
+float getCleanYawRate() {
+  return rotev.readYawRate() - gyroOffset;
+}
+
+// ========== MAIN RUN FUNCTION ==========
+void executeTimedRun() {
+  // Calculate wait time to hit target time window
+  float driveDuration = TARGET_DISTANCE_M / MAX_SPEED_MPS;
+  float waitTime = TOTAL_RUN_WINDOW_S - driveDuration;
+  if (waitTime < 0) waitTime = 0;
+
+  // Wait period (yellow LED)
+  rotev.ledWrite(1, 1, 0);
+  Serial.print("Waiting "); Serial.print(waitTime); Serial.println(" seconds...");
+  delay(waitTime * 1000);
+
+  // Start driving
+  resetOdometry();
+  rotev.motorEnable(true);
+  rotev.ledWrite(0, 1, 1); // Cyan = running
+  isRunning = true;
+
+  Serial.println("=== RUN STARTED ===");
+
+  while (distanceTraveled < TARGET_DISTANCE_M) {
+    if (rotev.stopButtonPressed()) break;
+    updateOdometry();
+    
+    // ========== HEADING CONTROL (PID) ==========
+    float headingError = 0 - currentHeading;
+    integralHeading += headingError;
+    integralHeading = constrain(integralHeading, -2.0, 2.0);
+
+    float headingCorrection = (headingError * Kp_heading) + 
+                             (integralHeading * Ki_heading) - 
+                             (getCleanYawRate() * Kd_heading);
+
+    // ========== LATERAL CONTROL (BONUS MODE) ==========
+    float lateralCorrection = 0;
+    
+    if (BONUS_MODE) {
+      float lateralError = TARGET_LATERAL_OFFSET_M - lateralPosition;
+      integralLateral += lateralError;
+      integralLateral = constrain(integralLateral, -1.0, 1.0);
+      
+      float lateralDerivative = lateralError - lastLateralError;
+      lastLateralError = lateralError;
+      
+      lateralCorrection = (lateralError * Kp_lateral) + 
+                         (integralLateral * Ki_lateral) + 
+                         (lateralDerivative * Kd_lateral);
+      
+      lateralCorrection = constrain(lateralCorrection, -0.3, 0.3);
+    }
+
+    // ========== COMBINE CORRECTIONS ==========
+    float totalCorrection = headingCorrection + lateralCorrection;
+    totalCorrection = constrain(totalCorrection, -0.5, 0.5);
+
+    // ========== MOTOR CONTROL ==========
+    float basePower = 0.50; 
+    
+    float leftPower = (basePower - totalCorrection) * MOTOR_BIAS_LEFT;
+    float rightPower = (basePower + totalCorrection) * MOTOR_BIAS_RIGHT;
+
+    rotev.motorWrite1(-constrain(rightPower, -1.0, 1.0));
+    rotev.motorWrite2(constrain(leftPower, -1.0, 1.0));
+
+    // ========== DEBUG OUTPUT ==========
+    Serial.print("D:"); Serial.print(distanceTraveled, 3);
+    Serial.print(" | H:"); Serial.print(currentHeading, 3);
+    if (BONUS_MODE) {
+      Serial.print(" | Y:"); Serial.print(lateralPosition, 3);
+      Serial.print(" | Ytgt:"); Serial.print(TARGET_LATERAL_OFFSET_M, 3);
+    }
+    Serial.println();
+    
+    delay(10); 
+  }
+  
+  stopRobot();
+  
+  // Print final stats
+  Serial.println("=== RUN COMPLETE ===");
+  Serial.print("Final Distance: "); Serial.print(distanceTraveled); Serial.println(" m");
+  Serial.print("Final Heading: "); Serial.print(currentHeading); Serial.println(" rad");
+  if (BONUS_MODE) {
+    Serial.print("Final Lateral: "); Serial.print(lateralPosition); Serial.println(" m");
+    Serial.print("Lateral Error: "); Serial.print(TARGET_LATERAL_OFFSET_M - lateralPosition); Serial.println(" m");
+  }
+}
+
+// ========== ODOMETRY UPDATE ==========
+void updateOdometry() {
+  unsigned long now = millis();
+  float dt = (now - lastUpdateTime) / 1000.0;
+  if (dt <= 0) return;
+
+  // Read encoders
+  float rawEnc1 = rotev.enc1Angle();
+  float rawEnc2 = -rotev.enc2Angle();
+
+  float deltaTheta1 = handleRollover(rawEnc1, lastEnc1);
+  float deltaTheta2 = handleRollover(rawEnc2, lastEnc2);
+
+  // Calculate wheel distances
+  float distRight = deltaTheta1 * (WHEEL_DIAMETER_M / 2.0);
+  float distLeft = deltaTheta2 * (WHEEL_DIAMETER_M / 2.0);
+  float avgDist = (distRight + distLeft) / 2.0;
+  
+  // Update forward distance
+  distanceTraveled += avgDist;
+  
+  // Update heading from gyro
+  float currentYawRate = getCleanYawRate();
+  currentHeading += ((currentYawRate + lastYawRate) / 2.0) * dt;
+  
+  // Update lateral position (odometry-based)
+  // If wheels travel different distances, vehicle is turning
+  // This affects lateral position
+  lateralPosition += avgDist * sin(currentHeading);
+
+  lastEnc1 = rawEnc1; 
+  lastEnc2 = rawEnc2;
+  lastYawRate = currentYawRate; 
+  lastUpdateTime = now;
+}
+
+// ========== RESET ODOMETRY ==========
+void resetOdometry() {
+  currentHeading = 0; 
+  integralHeading = 0;
+  distanceTraveled = 0;
+  lateralPosition = 0;
+  integralLateral = 0;
+  lastLateralError = 0;
+  lastEnc1 = rotev.enc1Angle(); 
+  lastEnc2 = -rotev.enc2Angle();
+  lastYawRate = getCleanYawRate(); 
+  lastUpdateTime = millis();
+}
+
+// ========== STOP ROBOT ==========
+void stopRobot() {
+  rotev.motorWrite1(0); 
+  rotev.motorWrite2(0);
+  rotev.motorEnable(false); 
+  rotev.ledWrite(0, 1, 0);  // Green = stopped
+  isRunning = false;
+  Serial.println("STOPPED");
 }
