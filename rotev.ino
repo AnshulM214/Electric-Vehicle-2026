@@ -18,8 +18,13 @@ const float MOTOR_BIAS_LEFT = 1.0;
 // --- Bonus Challenge Configuration ---
 const bool BONUS_MODE = false;             // true = aim for lateral offset, false = centered
 const float TARGET_LATERAL_OFFSET_M = 0.0; // Lateral offset in meters (+ = right, - = left)
-                                           // Example: If cans at +0.5m and -0.5m, set to 0.0
-                                           // Example: If cans at +0.3m and -0.7m, set to -0.2
+                                           // SUPERVISOR'S CAN (FIXED): -1.0m (1m left of center)
+                                           // YOUR CAN: You place it (must be 1.0m from supervisor's can)
+                                           // 
+                                           // Example calculations:
+                                           // - Your can at 0.0m (center): Gap = 1.0m, Offset = (-1.0 + 0.0)/2 = -0.5m
+                                           // - Your can at -0.5m: Gap = 0.5m, Offset = (-1.0 + -0.5)/2 = -0.75m
+                                           // - Your can at -0.3m: Gap = 0.7m, Offset = (-1.0 + -0.3)/2 = -0.65m
 
 // --- PID Gains (Heading Control) ---
 float Kp_heading = 1.2;  
