@@ -31,10 +31,8 @@ float Kp_heading = 1.2;
 float Ki_heading = 0.04; 
 float Kd_heading = 0.1;  
 
-// --- Lateral Control Gains (Bonus Mode) ---
-float Kp_lateral = 0.8;   // Proportional gain for lateral position
-float Ki_lateral = 0.02;  // Integral gain for lateral position
-float Kd_lateral = 0.05;  // Derivative gain for lateral position
+// --- Lateral Control Gain (Bonus Mode) ---
+float LATERAL_HEADING_GAIN = 0.5;  // How much heading to apply per meter of lateral error
 
 // ========== GLOBAL VARIABLES ==========
 float currentHeading = 0;
@@ -42,8 +40,6 @@ float integralHeading = 0;
 float lastYawRate = 0;
 float distanceTraveled = 0;
 float lateralPosition = 0;      // Current lateral position (Y coordinate)
-float integralLateral = 0;      // Integral term for lateral control
-float lastLateralError = 0;     // For lateral derivative
 float lastEnc1 = 0;
 float lastEnc2 = 0;
 unsigned long lastUpdateTime = 0;
@@ -159,35 +155,27 @@ void executeTimedRun() {
     if (rotev.stopButtonPressed()) break;
     updateOdometry();
     
+    // ========== CALCULATE DESIRED HEADING ==========
+    float desiredHeading = 0;  // Default: go straight (heading = 0)
+    
+    if (BONUS_MODE) {
+      // Calculate lateral error (positive = need to go right, negative = need to go left)
+      float lateralError = TARGET_LATERAL_OFFSET_M - lateralPosition;
+      
+      // To go left (negative lateral error), need negative heading (turn left)
+      // Simple proportional control for desired heading
+      desiredHeading = lateralError * LATERAL_HEADING_GAIN;
+      desiredHeading = constrain(desiredHeading, -0.3, 0.3);
+    }
+
     // ========== HEADING CONTROL (PID) ==========
-    float headingError = 0 - currentHeading;
+    float headingError = desiredHeading - currentHeading;
     integralHeading += headingError;
     integralHeading = constrain(integralHeading, -2.0, 2.0);
 
-    float headingCorrection = (headingError * Kp_heading) + 
-                             (integralHeading * Ki_heading) - 
-                             (getCleanYawRate() * Kd_heading);
-
-    // ========== LATERAL CONTROL (BONUS MODE) ==========
-    float lateralCorrection = 0;
-    
-    if (BONUS_MODE) {
-      float lateralError = TARGET_LATERAL_OFFSET_M - lateralPosition;
-      integralLateral += lateralError;
-      integralLateral = constrain(integralLateral, -1.0, 1.0);
-      
-      float lateralDerivative = lateralError - lastLateralError;
-      lastLateralError = lateralError;
-      
-      lateralCorrection = (lateralError * Kp_lateral) + 
-                         (integralLateral * Ki_lateral) + 
-                         (lateralDerivative * Kd_lateral);
-      
-      lateralCorrection = constrain(lateralCorrection, -0.3, 0.3);
-    }
-
-    // ========== COMBINE CORRECTIONS ==========
-    float totalCorrection = headingCorrection + lateralCorrection;
+    float totalCorrection = (headingError * Kp_heading) + 
+                           (integralHeading * Ki_heading) - 
+                           (getCleanYawRate() * Kd_heading);
     totalCorrection = constrain(totalCorrection, -0.5, 0.5);
 
     // ========== MOTOR CONTROL ==========
@@ -246,12 +234,13 @@ void updateOdometry() {
   
   // Update heading from gyro
   float currentYawRate = getCleanYawRate();
+  float oldHeading = currentHeading;
   currentHeading += ((currentYawRate + lastYawRate) / 2.0) * dt;
   
-  // Update lateral position (odometry-based)
-  // If wheels travel different distances, vehicle is turning
-  // This affects lateral position
-  lateralPosition += avgDist * sin(currentHeading);
+  // Update lateral position using differential drive odometry
+  // When wheels travel different distances, vehicle moves laterally
+  float headingMid = (oldHeading + currentHeading) / 2.0;
+  lateralPosition += avgDist * sin(headingMid);
 
   lastEnc1 = rawEnc1; 
   lastEnc2 = rawEnc2;
@@ -265,8 +254,6 @@ void resetOdometry() {
   integralHeading = 0;
   distanceTraveled = 0;
   lateralPosition = 0;
-  integralLateral = 0;
-  lastLateralError = 0;
   lastEnc1 = rotev.enc1Angle(); 
   lastEnc2 = -rotev.enc2Angle();
   lastYawRate = getCleanYawRate(); 
