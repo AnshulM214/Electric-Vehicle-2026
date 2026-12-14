@@ -16,13 +16,21 @@ The custom build failed. We still needed a car we could run, so we switched plat
 
 ## 2. The Pololu Zumo
 
-I only have [one video of our Zumo](https://drive.google.com/file/d/1fztp1DSARFalh5VUCrDENkyPcymvr3c4/view) (private Google Drive link). It’s the little robot with a rubber track on each side.
+<a href="https://drive.google.com/file/d/1fztp1DSARFalh5VUCrDENkyPcymvr3c4/view"><img src="media/zumo.jpg" width="360" alt="Pololu Zumo reference image showing the rubber tracks and front blade"></a>
+
+[Watch the only video I have of our Zumo](https://drive.google.com/file/d/1fztp1DSARFalh5VUCrDENkyPcymvr3c4/view) · Private Google Drive link
+
+*The photo above is a reference image of the Pololu Zumo 2040.*
 
 The Zumo gave us a simple reason to move on. It was too slow to cover the distance in the time we had. Even if I could get it to stop exactly on target, we’d still be late.
 
 ## 3. LEGO EV3 and Pybricks
 
-In one of our build photos, the EV3 is upside down on the workbench. You can see the two motors sitting side by side under the gray LEGO frame. Flip it over and the EV3 brick sits between them, with a cable looping out to each motor.
+Flip our EV3 over and you can see how we fit the two motors side by side under the gray LEGO frame. On top, a short cable loops from each motor to the EV3 brick.
+
+| Under the frame | Track assembly | EV3 from above |
+| :---: | :---: | :---: |
+| [![Underside of the LEGO chassis with both motors exposed](media/ev3-frame.jpg)](media/ev3-frame.jpg) | [![Detached LEGO track with its gears and axles](media/ev3-track.jpg)](media/ev3-track.jpg) | [![EV3 brick between the motors with both cables connected](media/ev3-brick.jpg)](media/ev3-brick.jpg) |
 
 I used Pybricks to write my own software for the EV3. We got it running, but now we had a different problem. With the Zumo, we were worried about when we’d get there. With the EV3, it was where we’d stop. We still couldn’t get close enough to the target.
 
