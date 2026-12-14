@@ -56,8 +56,10 @@ class Config:
     ENCODER_RESOLUTION = 4096  # AS5600 12-bit = 4096 positions per revolution
     GEAR_RATIO = 1.0  # 1:1 gear ratio
     
-    MOTOR_MAX_RPM = 500  # Motor rated RPM
-    PWM_FREQUENCY = 1000  # PWM frequency in Hz
+    # N20 Mini DC 6V Gear Motor 600 RPM
+    MOTOR_MAX_RPM = 600  # Motor rated RPM (N20 600 RPM)
+    MOTOR_VOLTAGE = 6.0  # Rated voltage
+    PWM_FREQUENCY = 20000  # 20kHz PWM for smoother control with small motors
     
     # ===== MOTOR DIRECTION CORRECTIONS =====
     # Set to -1 to reverse motor if it spins backward
@@ -76,13 +78,13 @@ class Config:
     BONUS_CAN_OFFSET_M = 1.0  # Bonus can 1 is 1m outward from halfway point
     
     # ===== PID CONTROLLER GAINS =====
-    # Distance PID (controls overall speed to reach target distance)
-    PID_DISTANCE_KP = 1.0   # Increased for faster response
-    PID_DISTANCE_KI = 0.1   # Increased to eliminate steady-state error
-    PID_DISTANCE_KD = 0.2   # Increased for stability
+    # Tuned for N20 600 RPM motors (need aggressive control)
+    PID_DISTANCE_KP = 1.5   # Very aggressive for small motors
+    PID_DISTANCE_KI = 0.15  # Strong integral to eliminate error
+    PID_DISTANCE_KD = 0.3   # Heavy damping for stability
     
     # Speed PID (controls motor output to maintain target speed)
-    PID_SPEED_KP = 0.8      # Increased for more aggressive speed control
+    PID_SPEED_KP = 1.2      # Very aggressive speed tracking
     
     # Heading PID (maintains straight line or curve following)
     PID_HEADING_KP = 1.0
@@ -95,8 +97,9 @@ class Config:
     PID_PATH_KD = 0.15
     
     # ===== CONTROL LIMITS =====
-    MAX_MOTOR_POWER = 1.0   # Maximum motor power (0.0 to 1.0) - increased for better speed
-    MIN_MOTOR_POWER = 0.20  # Minimum motor power for movement
+    # N20 motors are small - need higher minimum to overcome friction
+    MAX_MOTOR_POWER = 1.0   # Maximum motor power (full power for N20 motors)
+    MIN_MOTOR_POWER = 0.35  # Minimum power (N20 needs ~35% to start moving)
     
     MAX_SPEED_MPS = 2.0  # Maximum speed in meters per second
     MIN_SPEED_MPS = 0.2  # Minimum speed in meters per second
@@ -115,8 +118,9 @@ class Config:
     MAIN_LOOP_TIME_S = 1.0 / MAIN_LOOP_RATE_HZ
     
     # ===== PERFORMANCE TUNING =====
-    ACCEL_PHASE_DISTANCE = 0.5  # Distance to accelerate to target speed (meters)
-    DECEL_PHASE_DISTANCE = 0.5  # Distance to decelerate to stop (meters)
+    # Shorter phases for N20 motors - need to get to speed quickly
+    ACCEL_PHASE_DISTANCE = 0.3  # Distance to accelerate (reduced for small motors)
+    DECEL_PHASE_DISTANCE = 0.3  # Distance to decelerate (reduced for small motors)
     
     # ===== DEBUG =====
     DEBUG_ENABLED = True
@@ -657,7 +661,7 @@ class ElectricVehicle:
         self.position_y += delta_distance * math.sin(self.heading)
         
     def calculate_target_speed(self):
-        """Calculate target speed based on remaining distance and time."""
+        """Calculate target speed based on remaining distance and time - tuned for N20 motors."""
         remaining_distance = self.target_distance - self.distance_traveled
         remaining_time = self.target_time - self.run_time
         
@@ -668,18 +672,18 @@ class ElectricVehicle:
         # Calculate required speed to hit target time
         target_speed = remaining_distance / remaining_time
         
-        # Add 10% buffer to account for acceleration/deceleration
-        target_speed = target_speed * 1.1
+        # Add 20% buffer for N20 motors (they're slower to respond)
+        target_speed = target_speed * 1.2
         
-        # Smoother acceleration at start (reduced phase)
+        # Quick acceleration at start (N20 motors need to get moving fast)
         if self.distance_traveled < Config.ACCEL_PHASE_DISTANCE:
             accel_factor = self.distance_traveled / Config.ACCEL_PHASE_DISTANCE
-            # Don't slow down as much during accel
-            target_speed = max(target_speed * 0.7, target_speed * accel_factor)
+            # Less slowdown during accel for N20
+            target_speed = max(target_speed * 0.8, target_speed * accel_factor)
         
-        # Smoother deceleration at end (reduced phase)
+        # Quick deceleration at end
         if remaining_distance < Config.DECEL_PHASE_DISTANCE:
-            decel_factor = max(0.3, remaining_distance / Config.DECEL_PHASE_DISTANCE)
+            decel_factor = max(0.4, remaining_distance / Config.DECEL_PHASE_DISTANCE)
             target_speed = target_speed * decel_factor
         
         # Clamp to limits
@@ -687,10 +691,10 @@ class ElectricVehicle:
         return target_speed
         
     def run_straight(self, dt):
-        """Execute straight-line run with distance and time control."""
+        """Execute straight-line run with distance and time control - optimized for N20 motors."""
         target_speed = self.calculate_target_speed()
         
-        # More aggressive distance control
+        # Very aggressive distance control for N20 motors
         distance_error = self.target_distance - self.distance_traveled
         base_power = self.pid_distance.update(distance_error, dt)
         
@@ -699,13 +703,19 @@ class ElectricVehicle:
         speed_adjustment = speed_error * Config.PID_SPEED_KP
         base_power += speed_adjustment
         
-        # If behind schedule, boost power
+        # Aggressive time-based boosting for N20 motors
         remaining_time = self.target_time - self.run_time
         remaining_distance = self.target_distance - self.distance_traveled
         if remaining_time > 0:
             required_speed = remaining_distance / remaining_time
-            if self.velocity < required_speed * 0.8:  # If too slow
-                base_power += 0.1  # Boost power
+            if self.velocity < required_speed * 0.75:  # If more than 25% too slow
+                base_power += 0.2  # Large boost for N20
+            elif self.velocity < required_speed * 0.9:  # If a bit too slow
+                base_power += 0.1  # Moderate boost
+        
+        # Ensure minimum power to overcome N20 friction
+        if base_power > 0 and base_power < Config.MIN_MOTOR_POWER:
+            base_power = Config.MIN_MOTOR_POWER
         
         # Heading correction for straight line
         heading_correction = self.pid_heading.update(-self.heading, dt)

@@ -8,6 +8,7 @@ import time
 
 print("\n" + "="*50)
 print("MOTOR DRIVER TEST - DRV8871")
+print("N20 Mini DC 6V Gear Motor 600 RPM")
 print("="*50)
 
 # Motor pin configuration
@@ -20,6 +21,10 @@ LEFT_MOTOR_IN2 = 13   # GP13
 RED_BUTTON = 15  # GP15 - Emergency stop
 GREEN_BUTTON = 14  # GP14 - Start
 
+print("\nMotor Specs:")
+print("  Model: N20 Mini DC 6V")
+print("  Speed: 600 RPM")
+print("  Voltage: 6V")
 print("\nPin Configuration:")
 print("  Right Motor: IN1=GP10, IN2=GP11")
 print("  Left Motor:  IN1=GP12, IN2=GP13")
@@ -35,17 +40,17 @@ print("✓ Buttons initialized")
 # Initialize PWM pins
 print("\nInitializing motor drivers...")
 
-# Right motor
+# Right motor (20kHz PWM for smooth N20 control)
 r_in1 = PWM(Pin(RIGHT_MOTOR_IN1))
-r_in1.freq(1000)
+r_in1.freq(20000)
 r_in2 = PWM(Pin(RIGHT_MOTOR_IN2))
-r_in2.freq(1000)
+r_in2.freq(20000)
 
-# Left motor
+# Left motor (20kHz PWM for smooth N20 control)
 l_in1 = PWM(Pin(LEFT_MOTOR_IN1))
-l_in1.freq(1000)
+l_in1.freq(20000)
 l_in2 = PWM(Pin(LEFT_MOTOR_IN2))
-l_in2.freq(1000)
+l_in2.freq(20000)
 
 # Stop all motors initially
 r_in1.duty_u16(0)
@@ -120,16 +125,24 @@ print("TEST 1: RIGHT MOTOR")
 print("="*50)
 
 if not emergency_stop:
-    print("\nRight motor FORWARD at 30%...")
-    set_motor(r_in1, r_in2, 0.3)
+    print("\nRight motor FORWARD at 40% (N20 needs higher power)...")
+    set_motor(r_in1, r_in2, 0.4)
     for _ in range(40):  # 2 seconds
         if check_emergency_stop():
             break
         time.sleep(0.05)
 
 if not emergency_stop:
-    print("Right motor FORWARD at 60%...")
-    set_motor(r_in1, r_in2, 0.6)
+    print("Right motor FORWARD at 70%...")
+    set_motor(r_in1, r_in2, 0.7)
+    for _ in range(40):  # 2 seconds
+        if check_emergency_stop():
+            break
+        time.sleep(0.05)
+
+if not emergency_stop:
+    print("Right motor FORWARD at 100% (FULL POWER)...")
+    set_motor(r_in1, r_in2, 1.0)
     for _ in range(40):  # 2 seconds
         if check_emergency_stop():
             break
@@ -165,16 +178,24 @@ if not emergency_stop:
     print("="*50)
 
 if not emergency_stop:
-    print("\nLeft motor FORWARD at 30%...")
-    set_motor(l_in1, l_in2, 0.3)
+    print("\nLeft motor FORWARD at 40% (N20 needs higher power)...")
+    set_motor(l_in1, l_in2, 0.4)
     for _ in range(40):  # 2 seconds
         if check_emergency_stop():
             break
         time.sleep(0.05)
 
 if not emergency_stop:
-    print("Left motor FORWARD at 60%...")
-    set_motor(l_in1, l_in2, 0.6)
+    print("Left motor FORWARD at 70%...")
+    set_motor(l_in1, l_in2, 0.7)
+    for _ in range(40):  # 2 seconds
+        if check_emergency_stop():
+            break
+        time.sleep(0.05)
+
+if not emergency_stop:
+    print("Left motor FORWARD at 100% (FULL POWER)...")
+    set_motor(l_in1, l_in2, 1.0)
     for _ in range(40):  # 2 seconds
         if check_emergency_stop():
             break
@@ -210,9 +231,18 @@ if not emergency_stop:
     print("="*50)
 
 if not emergency_stop:
-    print("\nBoth motors FORWARD at 40%...")
-    set_motor(r_in1, r_in2, 0.4)
-    set_motor(l_in1, l_in2, 0.4)
+    print("\nBoth motors FORWARD at 50% (N20 test power)...")
+    set_motor(r_in1, r_in2, 0.5)
+    set_motor(l_in1, l_in2, 0.5)
+    for _ in range(60):  # 3 seconds
+        if check_emergency_stop():
+            break
+        time.sleep(0.05)
+
+if not emergency_stop:
+    print("Both motors FORWARD at 80% (HIGH POWER)...")
+    set_motor(r_in1, r_in2, 0.8)
+    set_motor(l_in1, l_in2, 0.8)
     for _ in range(60):  # 3 seconds
         if check_emergency_stop():
             break
@@ -225,9 +255,9 @@ if not emergency_stop:
     time.sleep(1)
 
 if not emergency_stop:
-    print("Both motors REVERSE at 40%...")
-    set_motor(r_in1, r_in2, -0.4)
-    set_motor(l_in1, l_in2, -0.4)
+    print("Both motors REVERSE at 50%...")
+    set_motor(r_in1, r_in2, -0.5)
+    set_motor(l_in1, l_in2, -0.5)
     for _ in range(60):  # 3 seconds
         if check_emergency_stop():
             break
@@ -250,23 +280,37 @@ if not emergency_stop:
     print("  ✓ Right motor tested on GP10/GP11")
     print("  ✓ Left motor tested on GP12/GP13")
     print("  ✓ Both motors forward and reverse")
+    print("  ✓ N20 600 RPM motors tested at multiple power levels")
     print("  ✓ Emergency stop working correctly")
 else:
     print("\n🔴 Red button emergency stop worked correctly!")
     print("  ✓ Motors stopped immediately")
     print("  ✓ Safety system functional")
 
-print("\nNotes:")
-print("  • If motors spin in OPPOSITE directions during 'both motors'")
-print("    test, check wiring or use direction multipliers in config")
-print("  • If a motor doesn't spin, check:")
-print("    - Motor driver power (VIN)")
-print("    - Motor connections")
-print("    - Battery voltage")
+print("\nN20 Motor Performance Notes:")
+print("  • These are small 6V motors - need 35-40% minimum power")
+print("  • Should see clear speed increase: 40% → 70% → 100%")
+print("  • 20kHz PWM configured for smooth N20 operation")
+print("  • At 100%, motors should spin quite fast!")
+
+print("\nTroubleshooting N20 Motors:")
+print("  • Motors barely move at 40%:")
+print("    → Battery voltage too low (need 6V+)")
+print("    → Try charging battery")
+print("  • Motors spin in OPPOSITE directions:")
+print("    → MOTOR_R_DIRECTION already set to -1")
+print("    → Should be fixed in electric_vehicle.py")
+print("  • Motors don't spin at all:")
+print("    → Check VIN connection to motor drivers")
+print("    → Verify battery is connected")
+print("    → Test motor directly with battery")
+print("  • Motors weak even at 100%:")
+print("    → Gear box may be damaged")
+print("    → Replace motor")
 
 print("\nNext steps:")
-print("  1. Verify motor directions are correct")
-print("  2. Update MOTOR_L_DIRECTION and MOTOR_R_DIRECTION in")
-print("     electric_vehicle.py if needed (set to -1 to reverse)")
-print("  3. Run: import electric_vehicle")
-print("          electric_vehicle.main()")
+print("  1. Verify both motors spin SAME direction at 50%+")
+print("  2. Motors should be FAST at 100% power")
+print("  3. If good: import electric_vehicle")
+print("             electric_vehicle.main()")
+print("  4. Vehicle optimized for N20 600 RPM motors!")
