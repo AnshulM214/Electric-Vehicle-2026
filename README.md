@@ -1,12 +1,14 @@
 # Electric Vehicle 2026
 
-**[Main code · RotEv2.ino](RotEv2/RotEv2.ino)**
+**[States final code · RotEv2.ino](RotEv2/RotEv2.ino)**
 
 Our Science Olympiad Electric Vehicle project went through four builds. [Read the build story](blog/four-builds.md) for how we got from a custom prototype to a Tektite kit with upgraded encoders and a scope.
 
-## Current firmware
+## States final firmware
 
-Open [RotEv2.ino](RotEv2/RotEv2.ino) in the Arduino IDE with the `TektiteRotEv` library installed. The sketch combines encoder tracking, speed control, and bonus mode in one file. Check the defaults near the top for target distance, target time, and calibration.
+Open [RotEv2.ino](RotEv2/RotEv2.ino) in the Arduino IDE with the `TektiteRotEv` library installed. The sketch combines encoder tracking, speed control, and bonus mode in one file. The States sketch defaults to a 770 cm target distance, 11.5 seconds, and bonus mode with a 6.5 cm can gap. It calculates the lateral target from the can edge and half the gap.
+
+[Previous RotEv2 version](https://github.com/AnshulM214/Electric-Vehicle-2026/blob/888678f073ce324b02b2353f7cd096829e8035b4/RotEv2/RotEv2.ino)
 
 ## Earlier builds and engineering notes
 
