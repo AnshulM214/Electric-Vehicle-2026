@@ -582,7 +582,7 @@ MIN_MOTOR_POWER = 0.15  # Increase if motors don't start smoothly
 
 ### Documentation
 - [WIRING.md](WIRING.md) - Complete wiring diagrams
-- [config.py](config.py) - Configuration reference
+- [config.py](../../custom/config.py) - Configuration reference
 
 ### Datasheets
 - [Raspberry Pi Pico 2 Datasheet](https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf)

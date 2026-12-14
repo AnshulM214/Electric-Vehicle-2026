@@ -257,7 +257,7 @@ This index helps you find the right documentation for your needs.
 → [CONFIGURATION_GUIDE.md](CONFIGURATION_GUIDE.md) - Vehicle Calibration section
 
 ### "How does the waypoint system work?"
-→ [BONUS_CURVE_EXPLAINED.md](BONUS_CURVE_EXPLAINED.md) - Waypoint System section
+→ [BONUS_CHALLENGE_EXPLAINED.md](BONUS_CHALLENGE_EXPLAINED.md)
 
 ### "Vehicle curves left, what do I do?"
 → [QUICK_REFERENCE.md](QUICK_REFERENCE.md) - Common Adjustments
@@ -340,7 +340,7 @@ This index helps you find the right documentation for your needs.
 ### 1 Week Before Competition
 - Master straight lines
 - Test multiple distances/times
-- Read BONUS_CURVE_EXPLAINED if attempting
+- Read BONUS_CHALLENGE_EXPLAINED if attempting
 - Begin bonus testing
 
 ### 3 Days Before Competition
@@ -363,7 +363,7 @@ Before competition, make sure you've:
 - [ ] Read README
 - [ ] Reviewed relevant sections of CONFIGURATION_GUIDE
 - [ ] Printed and filled out CALIBRATION_WORKSHEET
-- [ ] Read BONUS_CURVE_EXPLAINED (if attempting bonus)
+- [ ] Read BONUS_CHALLENGE_EXPLAINED (if attempting bonus)
 - [ ] Printed QUICK_REFERENCE for competition
 - [ ] Documented your successful settings
 - [ ] Tested on competition-like surface
@@ -378,7 +378,7 @@ Before competition, make sure you've:
 - Review code comments in main loop
 
 ### Understanding Path Planning
-- Read BONUS_CURVE_EXPLAINED completely
+- Read BONUS_CHALLENGE_EXPLAINED completely
 - Study waypoint generation code
 - Experiment with custom waypoints
 

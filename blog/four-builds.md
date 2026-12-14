@@ -24,7 +24,7 @@ With the LEGO EV3, I could write my own software using Pybricks. We got the bot 
 
 ## 4. The Tektite kit
 
-When the kit finally arrived, we upgraded the encoders so we could measure wheel movement more precisely. My favorite part of [the Arduino sketch](../rotev.ino) is how little math it takes to turn those measurements into an estimate of distance.
+When the kit finally arrived, we upgraded the encoders so we could measure wheel movement more precisely. You can find my current code in [RotEv2.ino](../RotEv2/RotEv2.ino). My favorite part of [the earlier sketch](../rotev.ino) is how little math it takes to turn those measurements into an estimate of distance.
 
 For each wheel, I multiply the change in angle in radians by the wheel radius. Then I average the two distances and add that to the running total.
 

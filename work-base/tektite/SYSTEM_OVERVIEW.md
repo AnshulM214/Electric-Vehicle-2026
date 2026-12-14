@@ -90,7 +90,7 @@ const float TRIM_BIAS = 0.03f;             // Adjust if vehicle curves
 
 ---
 
-### 6. `BONUS_CURVE_EXPLAINED.md` - Curve Navigation Deep Dive
+### 6. `BONUS_CHALLENGE_EXPLAINED.md` - Curve Navigation Deep Dive
 **Purpose:** Detailed explanation of bonus curve system
 
 **Contents:**
@@ -500,7 +500,7 @@ Problem: Misses bonus cans
 ### Medium-term (Next Week)
 1. Achieve straight-line accuracy
 2. Test multiple distances/times
-3. Read `BONUS_CURVE_EXPLAINED.md`
+3. Read `BONUS_CHALLENGE_EXPLAINED.md`
 4. Begin bonus curve testing
 5. Find optimal gap width
 
@@ -520,7 +520,7 @@ Problem: Misses bonus cans
 - `CONFIGURATION_GUIDE.md` - Parameter reference
 - `QUICK_REFERENCE.md` - Competition day guide
 - `CALIBRATION_WORKSHEET.md` - Testing documentation
-- `BONUS_CURVE_EXPLAINED.md` - Curve navigation guide
+- `BONUS_CHALLENGE_EXPLAINED.md` - Curve navigation guide
 - `SYSTEM_OVERVIEW.md` - This file
 
 ### Code Structure

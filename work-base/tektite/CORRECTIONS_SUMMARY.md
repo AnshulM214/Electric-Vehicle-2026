@@ -69,7 +69,7 @@ The vehicle:
 ### Documentation Changes
 
 #### Deleted:
-- ❌ `BONUS_CURVE_EXPLAINED.md` (17KB, 517 lines) - completely wrong
+- ❌ `BONUS_CHALLENGE_EXPLAINED.md` (17KB, 517 lines) - completely wrong
 
 #### Created:
 - ✅ `BONUS_CHALLENGE_EXPLAINED.md` (new, correct explanation)
@@ -254,7 +254,7 @@ Set up two cans 1.0m apart at halfway point, calculate midpoint, test.
 1. `BONUS_CHALLENGE_EXPLAINED.md` - Correct explanation
 
 ### Deleted Files
-1. `BONUS_CURVE_EXPLAINED.md` - Incorrect information
+1. `BONUS_CHALLENGE_EXPLAINED.md` - Incorrect information
 
 ---
 
