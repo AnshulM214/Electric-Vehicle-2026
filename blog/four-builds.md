@@ -16,11 +16,15 @@ The custom build failed. We still needed a car we could run, so we switched plat
 
 ## 2. The Pololu Zumo
 
-The Zumo made our next decision pretty easy. It was too slow. Even a perfectly straight run wouldn’t help much if we couldn’t get to the target in time.
+I only have [one video of our Zumo](https://drive.google.com/file/d/1fztp1DSARFalh5VUCrDENkyPcymvr3c4/view) (private Google Drive link). It’s the little robot with a rubber track on each side.
+
+The Zumo gave us a simple reason to move on. It was too slow to cover the distance in the time we had. Even if I could get it to stop exactly on target, we’d still be late.
 
 ## 3. LEGO EV3 and Pybricks
 
-With the LEGO EV3, I could write my own software using Pybricks. We got the bot running, which felt like progress after the first two builds. Then we had to look at where it actually stopped. It still wasn’t accurate enough.
+In one of our build photos, the EV3 is upside down on the workbench. You can see the two motors sitting side by side under the gray LEGO frame. Flip it over and the EV3 brick sits between them, with a cable looping out to each motor.
+
+I used Pybricks to write my own software for the EV3. We got it running, but now we had a different problem. With the Zumo, we were worried about when we’d get there. With the EV3, it was where we’d stop. We still couldn’t get close enough to the target.
 
 ## 4. The Tektite kit
 
