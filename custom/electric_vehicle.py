@@ -7,12 +7,14 @@ Upload this single file to your Raspberry Pi Pico 2 and run!
 Hardware:
 - Raspberry Pi Pico 2 (RP2350)
 - 2x DRV8871 Motor Drivers
-- 2x AS5600 Magnetic Encoders (via TCA9548A I2C Multiplexer)
-- MPU6050 IMU
+- 2x AS5600 Magnetic Encoders (Left on I2C0, Right on I2C1)
+- MPU6050 IMU (shares I2C1 with Right Encoder)
 - 48mm wheels, 500 RPM motors, 1:1 gear ratio
 
+NO MULTIPLEXER NEEDED - Uses dual I2C buses!
+
 Author: Science Olympiad Team
-Date: 2026-01-12
+Date: 2026-01-13
 """
 
 import time
@@ -27,26 +29,24 @@ class Config:
     """Configuration parameters for the electric vehicle."""
     
     # ===== PIN ASSIGNMENTS =====
-    PIN_I2C0_SDA = 0  # GP0 - Encoder I2C
-    PIN_I2C0_SCL = 1  # GP1 - Encoder I2C
-    PIN_I2C1_SDA = 2  # GP2 - IMU I2C
-    PIN_I2C1_SCL = 3  # GP3 - IMU I2C
+    PIN_I2C0_SDA = 0  # GP0 - Left Encoder I2C
+    PIN_I2C0_SCL = 1  # GP1 - Left Encoder I2C
+    PIN_I2C1_SDA = 2  # GP2 - Right Encoder + IMU I2C
+    PIN_I2C1_SCL = 3  # GP3 - Right Encoder + IMU I2C
     
-    PIN_MOTOR_L_PWM = 4  # GP4 - Left motor PWM
-    PIN_MOTOR_L_DIR = 5  # GP5 - Left motor direction
-    PIN_MOTOR_R_PWM = 6  # GP6 - Right motor PWM
-    PIN_MOTOR_R_DIR = 7  # GP7 - Right motor direction
+    PIN_MOTOR_L_IN1 = 12  # GP12 - Left motor driver IN1
+    PIN_MOTOR_L_IN2 = 13  # GP13 - Left motor driver IN2
+    PIN_MOTOR_R_IN1 = 10  # GP10 - Right motor driver IN1
+    PIN_MOTOR_R_IN2 = 11  # GP11 - Right motor driver IN2
     
-    PIN_START_BUTTON = 8  # GP8 - Start button input
-    PIN_STATUS_LED = 9    # GP9 - Status LED output
+    PIN_GREEN_BUTTON = 14  # GP14 - Green button (START)
+    PIN_RED_BUTTON = 15    # GP15 - Red button (STOP/EMERGENCY)
+    PIN_STATUS_LED = 9     # GP9 - Status LED output
     
-    # ===== I2C ADDRESSES =====
-    I2C_MUX_ADDR = 0x70      # TCA9548A multiplexer
-    I2C_ENCODER_ADDR = 0x36  # AS5600 encoders (both)
-    I2C_IMU_ADDR = 0x68      # MPU6050 IMU
-    
-    MUX_CHANNEL_LEFT = 0   # Left encoder on channel 0
-    MUX_CHANNEL_RIGHT = 1  # Right encoder on channel 1
+    # ===== I2C CONFIGURATION =====
+    I2C_FREQUENCY = 400000   # 400kHz I2C bus speed (tested and working)
+    I2C_ENCODER_ADDR = 0x36  # AS5600 encoders (both on separate buses)
+    I2C_IMU_ADDR = 0x68      # MPU6050 IMU (shares I2C1 with right encoder)
     
     # ===== MECHANICAL CONFIGURATION =====
     WHEEL_DIAMETER_MM = 48.0  # !!! MEASURE YOUR WHEELS ACCURATELY !!!
@@ -62,7 +62,7 @@ class Config:
     # ===== MOTOR DIRECTION CORRECTIONS =====
     # Set to -1 to reverse motor if it spins backward
     MOTOR_L_DIRECTION = 1   # 1 or -1
-    MOTOR_R_DIRECTION = 1   # 1 or -1
+    MOTOR_R_DIRECTION = -1  # RIGHT MOTOR REVERSED (corrected)
     
     # ===== COMPETITION PARAMETERS =====
     MIN_DISTANCE = 7.00   # Minimum target distance
@@ -77,12 +77,12 @@ class Config:
     
     # ===== PID CONTROLLER GAINS =====
     # Distance PID (controls overall speed to reach target distance)
-    PID_DISTANCE_KP = 0.5
-    PID_DISTANCE_KI = 0.05
-    PID_DISTANCE_KD = 0.1
+    PID_DISTANCE_KP = 1.0   # Increased for faster response
+    PID_DISTANCE_KI = 0.1   # Increased to eliminate steady-state error
+    PID_DISTANCE_KD = 0.2   # Increased for stability
     
     # Speed PID (controls motor output to maintain target speed)
-    PID_SPEED_KP = 0.3
+    PID_SPEED_KP = 0.8      # Increased for more aggressive speed control
     
     # Heading PID (maintains straight line or curve following)
     PID_HEADING_KP = 1.0
@@ -95,8 +95,8 @@ class Config:
     PID_PATH_KD = 0.15
     
     # ===== CONTROL LIMITS =====
-    MAX_MOTOR_POWER = 0.85  # Maximum motor power (0.0 to 1.0)
-    MIN_MOTOR_POWER = 0.15  # Minimum motor power for movement
+    MAX_MOTOR_POWER = 1.0   # Maximum motor power (0.0 to 1.0) - increased for better speed
+    MIN_MOTOR_POWER = 0.20  # Minimum motor power for movement
     
     MAX_SPEED_MPS = 2.0  # Maximum speed in meters per second
     MIN_SPEED_MPS = 0.2  # Minimum speed in meters per second
@@ -122,11 +122,12 @@ class Config:
     DEBUG_ENABLED = True
     DEBUG_PRINT_RATE_HZ = 10  # Print debug info at 10 Hz
     
-    # ===== DEFAULT RUN PARAMETERS =====
-    DEFAULT_TARGET_DISTANCE_M = 8.50  # 8.50 meters
-    DEFAULT_TARGET_TIME_S = 15.0      # 15.0 seconds
-    DEFAULT_RUN_MODE = "straight"     # "straight" or "bonus"
-    DEFAULT_BONUS_GAP_M = 0.5         # Gap between bonus cans
+    # ===== RUN PARAMETERS - EDIT THESE IN THONNY! =====
+    # Change these values and upload to Pico to configure your run
+    TARGET_DISTANCE_M = 7    # Target distance: 7.00 to 10.00 meters
+    TARGET_TIME_S = 15.0        # Target time: 10.0 to 20.0 seconds
+    RUN_MODE = "straight"       # Mode: "straight" or "bonus"
+    BONUS_GAP_M = 0.5           # Bonus gap width (only used in bonus mode)
 
 # ============================================================================
 # PID CONTROLLER
@@ -187,117 +188,84 @@ class PIDController:
         self.last_time = time.ticks_ms()
 
 # ============================================================================
-# I2C MULTIPLEXER
+# NOTE: NO I2C MULTIPLEXER NEEDED!
+# Left Encoder on I2C0, Right Encoder + IMU on I2C1
 # ============================================================================
 
-class I2CMux:
-    """TCA9548A I2C Multiplexer driver."""
-    
-    def __init__(self, i2c, address=0x70):
-        self.i2c = i2c
-        self.address = address
-        self.current_channel = None
-        print(f"I2C Multiplexer initialized at {hex(address)}")
-    
-    def select_channel(self, channel):
-        """Select a channel on the multiplexer (0-7)."""
-        if channel < 0 or channel > 7:
-            raise ValueError("Channel must be 0-7")
-        
-        if channel != self.current_channel:
-            try:
-                self.i2c.writeto(self.address, bytes([1 << channel]))
-                self.current_channel = channel
-            except Exception as e:
-                print(f"Error selecting mux channel {channel}: {e}")
-    
-    def disable_all(self):
-        """Disable all channels."""
-        try:
-            self.i2c.writeto(self.address, bytes([0x00]))
-            self.current_channel = None
-        except Exception as e:
-            print(f"Error disabling mux channels: {e}")
-
 # ============================================================================
-# AS5600 ENCODER DRIVER
+# AS5600 ENCODER DRIVER (Updated with tested working code)
 # ============================================================================
 
 class AS5600Encoder:
-    """Driver for AS5600 12-bit magnetic rotary encoder."""
+    """Driver for AS5600 12-bit magnetic rotary encoder - NO MULTIPLEXER."""
     
-    def __init__(self, i2c, mux, channel, name="Encoder"):
+    def __init__(self, i2c, name="Encoder"):
+        """
+        Initialize AS5600 encoder on dedicated I2C bus.
+        
+        Args:
+            i2c: I2C bus object (either i2c0 or i2c1)
+            name: Name for debugging
+        """
         self.i2c = i2c
-        self.mux = mux
-        self.channel = channel
         self.name = name
         self.addr = Config.I2C_ENCODER_ADDR
         
-        # State variables
-        self.last_angle = 0.0
-        self.rotations = 0
-        self.filtered_position = 0.0
-        self.filter_alpha = 0.9
+        # State variables for tick counting
+        self.total_ticks = 0
+        self.last_raw = None
         self.wheel_circumference = Config.WHEEL_CIRCUMFERENCE_M
         
-        print(f"{self.name} encoder initialized")
+        # Initialize by reading current position
+        self.last_raw = self.read_raw_angle()
+        
+        print(f"{self.name} encoder initialized on dedicated I2C bus")
     
     def read_raw_angle(self):
-        """Read raw angle from AS5600 (0-4095)."""
-        if self.mux:
-            self.mux.select_channel(self.channel)
-            time.sleep(0.001)
-        
+        """Read filtered angle from AS5600 (0-4095) using register 0x0E."""
         try:
-            data = self.i2c.readfrom_mem(self.addr, Config.AS5600_REG_RAW_ANGLE, 2)
+            # Read from 0x0E (filtered angle) - this is what works!
+            data = self.i2c.readfrom_mem(self.addr, Config.AS5600_REG_ANGLE, 2)
             angle = (data[0] << 8) | data[1]
-            angle = angle & 0x0FFF
+            angle = angle & 0x0FFF  # Mask to 12 bits
             return angle
         except Exception as e:
             print(f"Error reading {self.name} encoder: {e}")
-            return 0
+            return None
     
-    def get_angle(self):
-        """Read current angle in radians (0 to 2*pi)."""
-        raw_angle = self.read_raw_angle()
-        angle_rad = (raw_angle / 4096.0) * 2.0 * 3.14159265359
-        return angle_rad
-    
-    def get_position(self):
-        """Get current position accounting for multiple rotations."""
-        current_angle = self.get_angle()
+    def update(self):
+        """Update encoder tick count with wrap-around handling."""
+        current_raw = self.read_raw_angle()
         
-        # Detect rotation wrapping
-        delta = current_angle - self.last_angle
-        
-        if delta > 3.14159265359:
-            self.rotations -= 1
-        elif delta < -3.14159265359:
-            self.rotations += 1
-        
-        self.last_angle = current_angle
-        
-        # Calculate total position
-        total_position = current_angle + (self.rotations * 2.0 * 3.14159265359)
-        
-        # Apply filtering
-        self.filtered_position = (self.filter_alpha * self.filtered_position + 
-                                  (1.0 - self.filter_alpha) * total_position)
-        
-        return self.filtered_position
+        if current_raw is not None and self.last_raw is not None:
+            # Calculate difference
+            diff = current_raw - self.last_raw
+            
+            # Handle wrap-around (tested and working thresholds)
+            if diff > 2048:  # Wrapped from 4095 to 0
+                diff -= 4096
+            elif diff < -2048:  # Wrapped from 0 to 4095
+                diff += 4096
+            
+            # Accumulate ticks
+            self.total_ticks += diff
+            self.last_raw = current_raw
     
     def get_distance(self):
         """Get distance traveled in meters."""
-        position_rad = self.get_position()
-        revolutions = position_rad / (2.0 * 3.14159265359)
+        # Update tick count
+        self.update()
+        
+        # Convert ticks to distance
+        # Full rotation = 4096 ticks = wheel_circumference meters
+        revolutions = self.total_ticks / 4096.0
         distance = revolutions * self.wheel_circumference
         return distance
     
     def zero(self):
         """Reset encoder position to zero."""
-        self.rotations = 0
-        self.last_angle = self.get_angle()
-        self.filtered_position = 0.0
+        self.total_ticks = 0
+        self.last_raw = self.read_raw_angle()
         print(f"{self.name} encoder zeroed")
 
 # ============================================================================
@@ -420,8 +388,11 @@ class MPU6050IMU:
         print("IMU calibration complete")
     
     def get_gyro_z(self):
-        """Get Z-axis gyro (yaw rate) in rad/s."""
+        """Get Z-axis gyro (yaw rate) in rad/s with noise gate."""
         self.read_all()
+        # Simple noise gate - ignore small values (tested threshold)
+        if abs(self.gyro_z * 57.2958) < 2.0:  # Convert to deg/s for threshold
+            return 0.0
         return self.gyro_z
 
 # ============================================================================
@@ -429,39 +400,65 @@ class MPU6050IMU:
 # ============================================================================
 
 class MotorDriver:
-    """Driver for DRV8871 motor controller."""
+    """Driver for DRV8871 motor controller using IN1/IN2 pins."""
     
-    def __init__(self, pwm_pin, dir_pin, direction_multiplier=1, name="Motor"):
+    def __init__(self, in1_pin, in2_pin, direction_multiplier=1, name="Motor"):
+        """
+        Initialize DRV8871 motor driver.
+        
+        Args:
+            in1_pin: GPIO pin for IN1 (PWM control)
+            in2_pin: GPIO pin for IN2 (PWM control)
+            direction_multiplier: 1 or -1 to correct motor direction
+            name: Name for debugging
+        """
         self.name = name
         self.direction_multiplier = direction_multiplier
         
-        self.pwm = PWM(Pin(pwm_pin))
-        self.pwm.freq(Config.PWM_FREQUENCY)
-        self.pwm.duty_u16(0)
+        # Initialize both IN1 and IN2 as PWM pins
+        self.in1 = PWM(Pin(in1_pin))
+        self.in1.freq(Config.PWM_FREQUENCY)
+        self.in1.duty_u16(0)
         
-        self.dir_pin = Pin(dir_pin, Pin.OUT)
-        self.dir_pin.value(0)
+        self.in2 = PWM(Pin(in2_pin))
+        self.in2.freq(Config.PWM_FREQUENCY)
+        self.in2.duty_u16(0)
         
-        print(f"{self.name} motor driver initialized")
+        print(f"{self.name} motor driver initialized on IN1=GP{in1_pin}, IN2=GP{in2_pin}")
         
     def set_power(self, power):
-        """Set motor power and direction (-1.0 to 1.0)."""
+        """
+        Set motor power and direction (-1.0 to 1.0).
+        
+        DRV8871 Control:
+        - Forward: IN1=PWM, IN2=LOW
+        - Reverse: IN1=LOW, IN2=PWM
+        - Brake: IN1=HIGH, IN2=HIGH
+        - Coast: IN1=LOW, IN2=LOW
+        """
         power = power * self.direction_multiplier
         power = max(-1.0, min(1.0, power))
         
-        if power >= 0:
-            self.dir_pin.value(0)
-            duty = int(abs(power) * 65535)
-        else:
-            self.dir_pin.value(1)
-            duty = int(abs(power) * 65535)
+        duty = int(abs(power) * 65535)
         
-        self.pwm.duty_u16(duty)
+        if power >= 0:
+            # Forward: IN1=PWM, IN2=LOW
+            self.in1.duty_u16(duty)
+            self.in2.duty_u16(0)
+        else:
+            # Reverse: IN1=LOW, IN2=PWM
+            self.in1.duty_u16(0)
+            self.in2.duty_u16(duty)
     
     def stop(self):
-        """Stop the motor."""
-        self.pwm.duty_u16(0)
-        self.dir_pin.value(0)
+        """Stop the motor (coast mode)."""
+        self.in1.duty_u16(0)
+        self.in2.duty_u16(0)
+    
+    def brake(self):
+        """Brake the motor (active braking)."""
+        self.in1.duty_u16(65535)
+        self.in2.duty_u16(65535)
 
 # ============================================================================
 # PATH PLANNER
@@ -514,108 +511,8 @@ class PathPlanner:
             return (current_distance, 0.0)
 
 # ============================================================================
-# USER INTERFACE
+# NO USER INTERFACE - EDIT CONFIG VARIABLES AT TOP OF FILE!
 # ============================================================================
-
-class UserInterface:
-    """Console-based user interface for run configuration."""
-    
-    def __init__(self):
-        self.last_distance = Config.DEFAULT_TARGET_DISTANCE_M
-        self.last_time = Config.DEFAULT_TARGET_TIME_S
-        self.last_mode = Config.DEFAULT_RUN_MODE
-        self.last_gap = Config.DEFAULT_BONUS_GAP_M
-    
-    def get_float_input(self, prompt, default, min_val, max_val):
-        """Get validated float input from user."""
-        while True:
-            try:
-                user_input = input(f"{prompt} [{default}]: ").strip()
-                if user_input == "":
-                    return default
-                value = float(user_input)
-                if min_val <= value <= max_val:
-                    return value
-                else:
-                    print(f"Error: Value must be between {min_val} and {max_val}")
-            except ValueError:
-                print("Error: Please enter a valid number")
-            except KeyboardInterrupt:
-                print("\nUsing default value")
-                return default
-    
-    def get_choice_input(self, prompt, options, default):
-        """Get choice input from user."""
-        while True:
-            try:
-                print(f"{prompt}")
-                for i, option in enumerate(options):
-                    marker = "*" if option == default else " "
-                    print(f"  {marker} {i+1}. {option}")
-                user_input = input(f"Select [1-{len(options)}]: ").strip()
-                if user_input == "":
-                    return default
-                choice = int(user_input)
-                if 1 <= choice <= len(options):
-                    return options[choice - 1]
-                else:
-                    print(f"Error: Please select 1-{len(options)}")
-            except ValueError:
-                print("Error: Please enter a valid number")
-            except KeyboardInterrupt:
-                print("\nUsing default")
-                return default
-    
-    def get_run_parameters(self):
-        """Get run parameters from user."""
-        print("\n" + "="*50)
-        print("CONFIGURE RUN PARAMETERS")
-        print("="*50)
-        
-        # Get run mode
-        print("\nRun Mode:")
-        run_mode = self.get_choice_input("Select mode:", ["straight", "bonus"], self.last_mode)
-        self.last_mode = run_mode
-        
-        # Get target distance
-        print(f"\nTarget Distance ({Config.MIN_DISTANCE}m - {Config.MAX_DISTANCE}m):")
-        target_distance = self.get_float_input(
-            "Enter distance (m)", self.last_distance, Config.MIN_DISTANCE, Config.MAX_DISTANCE
-        )
-        distance_increments = round((target_distance - Config.MIN_DISTANCE) / Config.DISTANCE_INCREMENT)
-        target_distance = Config.MIN_DISTANCE + distance_increments * Config.DISTANCE_INCREMENT
-        self.last_distance = target_distance
-        
-        # Get target time
-        print(f"\nTarget Time ({Config.MIN_TIME}s - {Config.MAX_TIME}s):")
-        target_time = self.get_float_input(
-            "Enter time (s)", self.last_time, Config.MIN_TIME, Config.MAX_TIME
-        )
-        time_increments = round((target_time - Config.MIN_TIME) / Config.TIME_INCREMENT)
-        target_time = Config.MIN_TIME + time_increments * Config.TIME_INCREMENT
-        self.last_time = target_time
-        
-        # Get bonus gap if in bonus mode
-        bonus_gap = self.last_gap
-        if run_mode == "bonus":
-            print("\nBonus Can Gap:")
-            bonus_gap = self.get_float_input("Enter gap between cans (m)", self.last_gap, 0.1, 2.0)
-            self.last_gap = bonus_gap
-        
-        # Display summary
-        avg_speed = target_distance / target_time
-        print("\n" + "="*50)
-        print("RUN CONFIGURATION SUMMARY")
-        print("="*50)
-        print(f"Mode: {run_mode.upper()}")
-        print(f"Target Distance: {target_distance:.2f} m")
-        print(f"Target Time: {target_time:.1f} s")
-        print(f"Average Speed: {avg_speed:.2f} m/s")
-        if run_mode == "bonus":
-            print(f"Bonus Gap: {bonus_gap:.2f} m")
-        print("="*50)
-        
-        return target_distance, target_time, run_mode, bonus_gap
 
 # ============================================================================
 # MAIN ELECTRIC VEHICLE CLASS
@@ -627,23 +524,22 @@ class ElectricVehicle:
     def __init__(self):
         """Initialize the electric vehicle control system."""
         print("Initializing Science Olympiad Electric Vehicle...")
+        print("Using DUAL I2C - No multiplexer needed!")
         
-        # Initialize I2C buses
+        # Initialize I2C buses (TESTED AND WORKING CONFIGURATION)
         print("Setting up I2C buses...")
-        self.i2c0 = I2C(0, scl=Pin(Config.PIN_I2C0_SCL), sda=Pin(Config.PIN_I2C0_SDA), freq=100000)
-        self.i2c1 = I2C(1, scl=Pin(Config.PIN_I2C1_SCL), sda=Pin(Config.PIN_I2C1_SDA), freq=100000)
+        # Bus 0: Left Encoder ONLY
+        self.i2c0 = I2C(0, scl=Pin(Config.PIN_I2C0_SCL), sda=Pin(Config.PIN_I2C0_SDA), freq=Config.I2C_FREQUENCY)
+        # Bus 1: Right Encoder AND MPU6050
+        self.i2c1 = I2C(1, scl=Pin(Config.PIN_I2C1_SCL), sda=Pin(Config.PIN_I2C1_SDA), freq=Config.I2C_FREQUENCY)
         
         print(f"I2C0 devices: {[hex(addr) for addr in self.i2c0.scan()]}")
         print(f"I2C1 devices: {[hex(addr) for addr in self.i2c1.scan()]}")
         
-        # Initialize I2C multiplexer
-        print("Initializing I2C multiplexer...")
-        self.mux = I2CMux(self.i2c0, Config.I2C_MUX_ADDR)
-        
-        # Initialize encoders
-        print("Initializing encoders...")
-        self.encoder_left = AS5600Encoder(self.i2c0, self.mux, Config.MUX_CHANNEL_LEFT, "Left")
-        self.encoder_right = AS5600Encoder(self.i2c0, self.mux, Config.MUX_CHANNEL_RIGHT, "Right")
+        # Initialize encoders (NO MULTIPLEXER!)
+        print("Initializing encoders on separate I2C buses...")
+        self.encoder_left = AS5600Encoder(self.i2c0, "Left")
+        self.encoder_right = AS5600Encoder(self.i2c1, "Right")
         
         # Initialize IMU
         print("Initializing IMU...")
@@ -652,17 +548,21 @@ class ElectricVehicle:
         # Initialize motors
         print("Initializing motors...")
         self.motor_left = MotorDriver(
-            Config.PIN_MOTOR_L_PWM, Config.PIN_MOTOR_L_DIR, 
+            Config.PIN_MOTOR_L_IN1, Config.PIN_MOTOR_L_IN2, 
             Config.MOTOR_L_DIRECTION, "Left"
         )
         self.motor_right = MotorDriver(
-            Config.PIN_MOTOR_R_PWM, Config.PIN_MOTOR_R_DIR,
+            Config.PIN_MOTOR_R_IN1, Config.PIN_MOTOR_R_IN2,
             Config.MOTOR_R_DIRECTION, "Right"
         )
         
-        # Initialize button and LED
-        self.button = Pin(Config.PIN_START_BUTTON, Pin.IN, Pin.PULL_UP)
+        # Initialize buttons and LED
+        self.green_button = Pin(Config.PIN_GREEN_BUTTON, Pin.IN, Pin.PULL_UP)  # Start
+        self.red_button = Pin(Config.PIN_RED_BUTTON, Pin.IN, Pin.PULL_UP)      # Emergency stop
         self.led = Pin(Config.PIN_STATUS_LED, Pin.OUT)
+        
+        print("Green button (GP14) = START")
+        print("Red button (GP15) = EMERGENCY STOP")
         
         # Initialize PID controllers
         print("Initializing PID controllers...")
@@ -676,9 +576,8 @@ class ElectricVehicle:
             Config.PID_PATH_KP, Config.PID_PATH_KI, Config.PID_PATH_KD, -0.5, 0.5
         )
         
-        # Initialize path planner and UI
+        # Initialize path planner
         self.path_planner = PathPlanner()
-        self.ui = UserInterface()
         
         # Vehicle state
         self.position_x = 0.0
@@ -688,11 +587,18 @@ class ElectricVehicle:
         self.velocity = 0.0
         self.run_time = 0.0
         
-        # Run parameters
-        self.target_distance = Config.DEFAULT_TARGET_DISTANCE_M
-        self.target_time = Config.DEFAULT_TARGET_TIME_S
-        self.run_mode = Config.DEFAULT_RUN_MODE
-        self.bonus_gap = Config.DEFAULT_BONUS_GAP_M
+        # Run parameters (from Config - edit at top of file!)
+        self.target_distance = Config.TARGET_DISTANCE_M
+        self.target_time = Config.TARGET_TIME_S
+        self.run_mode = Config.RUN_MODE
+        self.bonus_gap = Config.BONUS_GAP_M
+        
+        print(f"\nRun Configuration (edit at top of file):")
+        print(f"  Distance: {self.target_distance:.2f} m")
+        print(f"  Time: {self.target_time:.1f} s")
+        print(f"  Mode: {self.run_mode}")
+        if self.run_mode == "bonus":
+            print(f"  Bonus Gap: {self.bonus_gap:.2f} m")
         
         self.running = False
         self.calibrated = False
@@ -755,19 +661,28 @@ class ElectricVehicle:
         remaining_distance = self.target_distance - self.distance_traveled
         remaining_time = self.target_time - self.run_time
         
-        if remaining_time <= 0:
+        # If time running out, stop
+        if remaining_time <= 0.1:
             return 0.0
         
+        # Calculate required speed to hit target time
         target_speed = remaining_distance / remaining_time
         
+        # Add 10% buffer to account for acceleration/deceleration
+        target_speed = target_speed * 1.1
+        
+        # Smoother acceleration at start (reduced phase)
         if self.distance_traveled < Config.ACCEL_PHASE_DISTANCE:
             accel_factor = self.distance_traveled / Config.ACCEL_PHASE_DISTANCE
-            target_speed = min(target_speed, target_speed * accel_factor)
+            # Don't slow down as much during accel
+            target_speed = max(target_speed * 0.7, target_speed * accel_factor)
         
+        # Smoother deceleration at end (reduced phase)
         if remaining_distance < Config.DECEL_PHASE_DISTANCE:
-            decel_factor = remaining_distance / Config.DECEL_PHASE_DISTANCE
+            decel_factor = max(0.3, remaining_distance / Config.DECEL_PHASE_DISTANCE)
             target_speed = target_speed * decel_factor
         
+        # Clamp to limits
         target_speed = max(Config.MIN_SPEED_MPS, min(Config.MAX_SPEED_MPS, target_speed))
         return target_speed
         
@@ -775,18 +690,30 @@ class ElectricVehicle:
         """Execute straight-line run with distance and time control."""
         target_speed = self.calculate_target_speed()
         
+        # More aggressive distance control
         distance_error = self.target_distance - self.distance_traveled
         base_power = self.pid_distance.update(distance_error, dt)
         
+        # Strong speed tracking
         speed_error = target_speed - self.velocity
         speed_adjustment = speed_error * Config.PID_SPEED_KP
         base_power += speed_adjustment
         
+        # If behind schedule, boost power
+        remaining_time = self.target_time - self.run_time
+        remaining_distance = self.target_distance - self.distance_traveled
+        if remaining_time > 0:
+            required_speed = remaining_distance / remaining_time
+            if self.velocity < required_speed * 0.8:  # If too slow
+                base_power += 0.1  # Boost power
+        
+        # Heading correction for straight line
         heading_correction = self.pid_heading.update(-self.heading, dt)
         
         left_power = base_power - heading_correction
         right_power = base_power + heading_correction
         
+        # Clamp motor powers
         left_power = max(Config.MIN_MOTOR_POWER, min(Config.MAX_MOTOR_POWER, left_power))
         right_power = max(Config.MIN_MOTOR_POWER, min(Config.MAX_MOTOR_POWER, right_power))
         
@@ -840,17 +767,18 @@ class ElectricVehicle:
         self.motor_right.stop()
         
     def wait_for_start(self):
-        """Wait for start button press."""
-        print("\nWaiting for start button...")
+        """Wait for green button press to start."""
+        print("\nWaiting for GREEN button to start...")
         self.led.value(1)
         
-        while self.button.value() == 1:
+        # Wait for green button press (active low with pull-up)
+        while self.green_button.value() == 1:
             time.sleep(0.01)
-        time.sleep(0.05)
-        while self.button.value() == 0:
+        time.sleep(0.05)  # Debounce
+        while self.green_button.value() == 0:
             time.sleep(0.01)
         
-        print("Start button pressed!")
+        print("GREEN button pressed - Starting run!")
         self.led.value(0)
         
     def execute_run(self):
@@ -901,12 +829,18 @@ class ElectricVehicle:
                           f"L:{left_pwr:.2f} R:{right_pwr:.2f}")
                     last_debug = current_time
                 
+                # Check stopping conditions
                 if self.distance_traveled >= self.target_distance:
                     print("\nTarget distance reached!")
                     self.running = False
                     
                 if self.run_time >= Config.MAX_RUN_TIME_S:
                     print("\nMaximum run time exceeded!")
+                    self.running = False
+                
+                # Check for emergency stop (red button)
+                if self.red_button.value() == 0:  # Button pressed (active low)
+                    print("\n🛑 RED BUTTON PRESSED - EMERGENCY STOP!")
                     self.running = False
                 
                 time.sleep(Config.MAIN_LOOP_TIME_S)
@@ -933,21 +867,40 @@ class ElectricVehicle:
                 time.sleep(0.2)
     
     def main_loop(self):
-        """Main control loop."""
+        """Main control loop - uses Config variables (edit at top of file!)."""
         print("\n" + "="*50)
         print("SCIENCE OLYMPIAD ELECTRIC VEHICLE")
         print("="*50)
+        print("\nTo change run parameters:")
+        print("  1. Edit Config class at top of file")
+        print("  2. Save and upload to Pico")
+        print("  3. Run again")
         
         while True:
             try:
-                self.target_distance, self.target_time, self.run_mode, self.bonus_gap = \
-                    self.ui.get_run_parameters()
+                # Use Config variables directly (no UI prompts!)
+                print(f"\n{'='*50}")
+                print(f"CURRENT CONFIGURATION:")
+                print(f"{'='*50}")
+                print(f"Distance: {Config.TARGET_DISTANCE_M:.2f} m")
+                print(f"Time: {Config.TARGET_TIME_S:.1f} s")
+                print(f"Mode: {Config.RUN_MODE}")
+                if Config.RUN_MODE == "bonus":
+                    print(f"Bonus Gap: {Config.BONUS_GAP_M:.2f} m")
+                print(f"{'='*50}")
+                
+                # Update vehicle parameters from Config
+                self.target_distance = Config.TARGET_DISTANCE_M
+                self.target_time = Config.TARGET_TIME_S
+                self.run_mode = Config.RUN_MODE
+                self.bonus_gap = Config.BONUS_GAP_M
                 
                 self.calibrate_sensors()
                 self.wait_for_start()
                 self.execute_run()
                 
-                print("\nPress start button for another run (or Ctrl+C to exit)...")
+                print("\nPress GREEN button for another run (or Ctrl+C to exit)...")
+                print("(To change parameters, edit Config at top of file and re-upload)")
                 time.sleep(2)
                 
             except KeyboardInterrupt:
