@@ -1,0 +1,42 @@
+# Four builds and a scope on a Science Olympiad car
+
+*Draft*
+
+I spent most of our Science Olympiad Electric Vehicle season working on what the car would do after we pressed start. One of the hardest problems turned out to be what we did in the few seconds before that.
+
+My partner and I split up the work. I took the lead on code, and my partner took the lead on the mechanical side. By the time we figured out how to line up the car with the target, we were on our fourth build.
+
+## 1. Our own take on the Tektite
+
+The actual Tektite kit didn’t arrive until late February. While we waited, we tried building our own version.
+
+I wrote Python for a Raspberry Pi Pico 2. The idea was to use wheel encoders to track how far the car had traveled and a motion sensor to catch it drifting off course. Looking back at [my code](../custom/), you can see how much I was trying to get working at once. I even had a path planner for the bonus challenge.
+
+The custom build failed. We still needed a car we could run, so we switched platforms.
+
+## 2. The Pololu Zumo
+
+The Zumo made our next decision pretty easy. It was too slow. Even a perfectly straight run wouldn’t help much if we couldn’t get to the target in time.
+
+## 3. LEGO EV3 and Pybricks
+
+With the LEGO EV3, I could write my own software using Pybricks. We got the bot running, which felt like progress after the first two builds. Then we had to look at where it actually stopped. It still wasn’t accurate enough.
+
+## 4. The Tektite kit
+
+When the kit finally arrived, we upgraded the encoders so we could measure wheel movement more precisely. My favorite part of [the Arduino sketch](../rotev.ino) is how little math it takes to turn those measurements into an estimate of distance.
+
+For each wheel, I multiply the change in angle in radians by the wheel radius. Then I average the two distances and add that to the running total.
+
+```cpp
+float avgDist = (distRight + distLeft) / 2.0;
+distanceTraveled += avgDist;
+```
+
+That still leaves a pretty big question. Which way is the car pointing when that total is zero?
+
+Imagine aiming just one degree off and driving perfectly straight for ten meters. You’d finish about 17 centimeters to the side of the target. The encoders could get the distance exactly right, and the car would still miss.
+
+Our fix was a 3D-printed housing for a scope. With the scope mounted on the car, we could line it up with the exact target point before starting the run.
+
+That’s the part I keep coming back to as the person who wrote the code. I’d spent so much time thinking about how to keep the car on a straight line that I’d overlooked how hard it was to pick the right line in the first place.

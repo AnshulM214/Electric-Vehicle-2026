@@ -1,4 +1,14 @@
-# Science Olympiad Electric Vehicle Control System
+# Science Olympiad Electric Vehicle
+
+| Build | Code | Documentation |
+| --- | --- | --- |
+| Tektite kit | [Arduino sketch](rotev.ino) | [Guide index](INDEX.md) |
+| Custom Raspberry Pi Pico 2 prototype | [Main program](custom/main.py) · [Single-file version](custom/electric_vehicle.py) | [Setup and wiring](custom/README.md) |
+
+[Four builds and a scope on a Science Olympiad car](blog/four-builds.md) is a draft about the custom build, Pololu Zumo, LEGO EV3, and Tektite kit. This repository contains code for the first and fourth builds.
+
+The [custom prototype](custom/) preserves the files from [EV_Code](https://github.com/AnshulM214/EV_Code/tree/18e658b71a89262180aa344eb5b5e5e60506143e). The instructions below cover the Tektite kit.
+
 ## Tektite Standard Kit - Precision Straight-Line Control
 
 ---
