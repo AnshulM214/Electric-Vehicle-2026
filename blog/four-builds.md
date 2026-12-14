@@ -36,16 +36,26 @@ I used Pybricks to write my own software for the EV3. We got it running, but now
 
 ## 4. The Tektite kit
 
-When the kit finally arrived, we upgraded the encoders so we could measure wheel movement more precisely. You can find my final code for States in [RotEv2.ino](../RotEv2/RotEv2.ino). My favorite part of [the earlier sketch](../rotev.ino) is how little math it takes to turn those measurements into an estimate of distance.
-
-For each wheel, I multiply the change in angle in radians by the wheel radius. Then I average the two distances and add that to the running total.
+When the kit finally arrived, we upgraded the encoders so we could measure wheel movement more precisely. In [my first Tektite sketch](../rotev.ino), I multiplied each wheel’s change in angle by its radius, averaged the two distances, and added that to a running total.
 
 ```cpp
 float avgDist = (distRight + distLeft) / 2.0;
 distanceTraveled += avgDist;
 ```
 
-That still leaves a pretty big question. Which way is the car pointing when that total is zero?
+That told me how far the car had driven. But if the car curved out to pass between the bonus cans and came back to the centerline, it had to drive farther than the straight-line distance to the target.
+
+In [my final code for States](../RotEv2/RotEv2.ino), I kept the wheel average and used the heading from the gyro to split each bit of movement into forward and sideways travel.
+
+```cpp
+distCm += dCenter;
+xCm += dCenter * cosf(headingMid);
+yCm += dCenter * sinf(headingMid);
+```
+
+Now I could see how far the car had driven (`distCm`), how far down the course it had gotten (`xCm`), and how far to the side it was (`yCm`). I also calculated the length of the planned curve so I could account for the extra distance when setting the speed.
+
+My code still took one thing for granted. When I set the starting angle to zero, was the car actually pointing at the target?
 
 Imagine aiming just one degree off and driving perfectly straight for ten meters. You’d finish about 17 centimeters to the side of the target. The encoders could get the distance exactly right, and the car would still miss.
 
