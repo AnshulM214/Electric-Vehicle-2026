@@ -4,6 +4,12 @@
 
 Our Science Olympiad Electric Vehicle project went through four builds. [Read the build story](blog/four-builds.md) for how we got from a custom prototype to a Tektite kit with upgraded encoders and a scope.
 
+## How we split the work
+
+My partner led the mechanical work across our four builds. I led the programming, using wheel encoder readings to track distance, control speed, and steer through the gap between two cans.
+
+One problem took both sides of the project to solve. My code assumed the car started at zero degrees. We used a scope in a 3D-printed housing to line up the car with the target before each run.
+
 ## States final firmware
 
 Open [RotEv2.ino](RotEv2/RotEv2.ino) in the Arduino IDE with the `TektiteRotEv` library installed. The sketch combines encoder tracking, speed control, and bonus mode in one file. The States sketch defaults to a 770 cm target distance, 11.5 seconds, and bonus mode with a 6.5 cm can gap. It calculates the lateral target from the can edge and half the gap.
